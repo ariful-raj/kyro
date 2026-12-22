@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="bn" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kyro</title>
+<style>
+:root{--bg:#080d14;--card:#101824;--bd:#1e2a3b;--tx:#eef2f7;--mu:#7f8ca3;--pr:#ef4444;--or:#f97316;--ok:#14b8a6;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:linear-gradient(180deg,var(--bg),#0b121c);color:var(--tx);min-height:100%;font:15px/1.4 system-ui,-apple-system,"Segoe UI","Noto Sans Bengali","Noto Sans Arabic",Roboto,sans-serif}
+#app{max-width:520px;margin:0 auto;padding:12px 14px 96px}
+.row{display:flex;align-items:center;gap:10px}.sp{justify-content:space-between}.wr{flex-wrap:wrap}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin-bottom:12px}
+.mu{color:var(--mu);font-size:12px}.big{font-size:22px;font-weight:700}
+.av{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--pr),var(--or));display:grid;place-items:center;font-weight:700;flex:none}
+.chip{background:var(--bg);border:1px solid var(--bd);border-radius:99px;padding:5px 10px;font-size:12px;color:var(--tx);cursor:pointer}
+.chip.on{border-color:var(--or);color:var(--or)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.stat{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:9px 6px;text-align:center}
+.stat b{display:block;font-size:15px;margin-top:2px}
+.bar{height:8px;border-radius:9px;background:var(--bg);overflow:hidden;border:1px solid var(--bd)}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--pr),var(--or));border-radius:9px;transition:width .4s}
+.bar.t i{background:var(--ok)}
+.btn{border:0;border-radius:12px;padding:12px 14px;font:inherit;font-weight:600;color:#fff;background:var(--btn,linear-gradient(90deg,var(--pr),var(--or)));cursor:pointer;box-shadow:0 4px 18px color-mix(in srgb,var(--pr) 27%,transparent)}
+.btn:disabled{background:#1e2a3b;color:var(--mu);box-shadow:none;cursor:not-allowed}
+.btn.g{background:var(--bg);border:1px solid var(--bd);box-shadow:none}.btn.ok{background:var(--ok);box-shadow:none}.btn.s{padding:7px 11px;font-size:13px}.btn.w{width:100%}
+.core{position:relative;width:230px;height:230px;margin:10px auto}
+.core svg{width:100%;height:100%;transform:rotate(-90deg)}
+.core .mid{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.core::before{content:"";position:absolute;inset:36px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--pr) 33%,transparent),transparent 70%);animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.12);opacity:.6}}
+.badge{background:color-mix(in srgb,var(--or) 13%,transparent);color:var(--or);border:1px solid color-mix(in srgb,var(--or) 33%,transparent);border-radius:99px;padding:3px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.badge.t{background:#14b8a620;color:var(--ok);border-color:#14b8a655}.badge.r{background:#ef444420;color:#f87171;border-color:#ef444455}
+.h{margin:16px 2px 8px;font-weight:700;color:var(--mu);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.rk{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--bg);flex:none}
+.rk.t1{background:#ffd34d;color:#2a1c00}.rk.t2{background:#cfd6e4;color:#1d2230}.rk.t3{background:#d98b57;color:#2a1405}
+.me{border-color:var(--or)}
+.logo{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-weight:800;color:#fff;flex:none}
+nav{position:fixed;inset:auto 0 0 0;background:#080d14ee;backdrop-filter:blur(12px);border-top:1px solid var(--bd);display:flex;justify-content:space-around;padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;background:none;border:0;color:var(--mu);font:inherit;font-size:11px;display:grid;justify-items:center;gap:3px;cursor:pointer}
+nav button.on{color:var(--or)}nav svg{width:22px;height:22px}
+.ov{position:fixed;inset:0;background:#000a;display:grid;align-items:end;z-index:10}
+.sheet{background:#0b121c;border:1px solid var(--bd);border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));max-width:520px;width:100%;margin:0 auto;max-height:80vh;overflow:auto}
+.opt{display:flex;gap:10px;padding:12px;border-radius:12px;cursor:pointer;border:1px solid transparent}.opt.on{border-color:var(--or)}
+input,select{width:100%;background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px;color:var(--tx);font:inherit;margin:4px 0}
+label.fl{display:block;font-size:12px;color:var(--mu);margin-bottom:6px}
+#toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);background:var(--tx);color:#111;padding:9px 16px;border-radius:99px;font-weight:600;z-index:20;opacity:0;transition:opacity .25s;pointer-events:none}#toast.s{opacity:1}
+.lnk{word-break:break-all;background:var(--bg);border:1px dashed var(--bd);border-radius:10px;padding:10px;font-size:12px;color:var(--ok);margin:8px 0}
+.adm{border-color:var(--ok)}.atabs{display:flex;gap:6px;margin-bottom:12px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:6px 4px;border-bottom:1px solid var(--bd);text-align:start}
+.btn:disabled{opacity:.6}</style>
+</head>
+<body>
+<div id="app"></div><div id="toast"></div>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="/env.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+/* ===== i18n (user app). Row order = KEYS order. Admin panel is English-only. ===== */
+const KEYS="miner,tasks,rank,invite,profile,kyro,usdt,diamond,energy,collect,restart,refill,next,ready,channel,sponsor,adview,start,verify,done,you,copy,copied,friends,earned,withdraw,min,max,language,level,noEnergy,watchAd,wdOk,invalid,cancel,confirm,address,amount,choose,adWait,adCap,sponsored,pending,approved,rejected,history,errNet,errAuth,errGeneric,adFail,errLink,errLimit,errVerify,yourRank,errJoin,okVerified,banned,bannedHelp,theme,reset,openTg".split(",");
+const LANGS={
+bn:["🇧🇩","বাংলা","মাইনার|টাস্ক|র‍্যাংক|আমন্ত্রণ|প্রোফাইল|Kyro|USDT|ডায়মন্ড|এনার্জি|সংগ্রহ করুন|আবার স্টার্ট করুন|এনার্জি রিফিল|পরবর্তী সংগ্রহ|প্রস্তুত|চ্যানেল টাস্ক|স্পনসর টাস্ক|বিজ্ঞাপন দেখুন|শুরু|যাচাই হচ্ছে…|সম্পন্ন ✓|আপনি|কপি|লিংক কপি হয়েছে!|বন্ধু|আয়|উত্তোলন|সর্বনিম্ন|সর্বোচ্চ|ভাষা|লেভেল|এনার্জি যথেষ্ট নয়|বিজ্ঞাপন দেখুন|অনুরোধ জমা হয়েছে|অবৈধ পরিমাণ বা ঠিকানা|বাতিল|নিশ্চিত|ঠিকানা / আইডি|পরিমাণ|পদ্ধতি বেছে নিন|কিছুক্ষণ অপেক্ষা করুন|আজকের সীমা শেষ|স্পনসরড ভিউ|অপেক্ষমান|অনুমোদিত|প্রত্যাখ্যাত|উত্তোলনের ইতিহাস|নেটওয়ার্ক ত্রুটি|সেশন শেষ, অ্যাপ আবার খুলুন|কিছু ভুল হয়েছে|লোড ব্যর্থ হয়েছে, আবার চেষ্টা করুন|অবৈধ লিংক|পরিমাণের সীমা দেখুন|যাচাই ব্যর্থ|আপনার র‍্যাংক|প্রথমে চ্যানেল/গ্রুপে যোগ দিন|যাচাই হয়েছে ও পুরস্কার পেয়েছেন|অ্যাকাউন্ট নিষিদ্ধ|আপনার অ্যাকাউন্ট স্থগিত করা হয়েছে। ভুল মনে হলে সাপোর্টে যোগাযোগ করুন।|থিম|রিসেট|অ্যাপটি টেলিগ্রাম থেকে খুলুন"],
+en:["🇬🇧","English","Miner|Tasks|Rank|Invite|Profile|Kyro|USDT|Diamond|Energy|Collect|Restart Mining|Refill Energy|Next claim in|Ready|Channel Tasks|Sponsor Tasks|Ad Viewing|Start|Verifying…|Done ✓|You|Copy|Link copied!|Friends|Earned|Withdraw|Min|Max|Language|Level|Not enough energy|Watch ad|Request submitted|Invalid amount or address|Cancel|Confirm|Address / ID|Amount|Choose a method|Please wait a moment|Daily limit reached|Sponsored View|Pending|Approved|Rejected|Withdrawal history|Network error|Session expired, reopen the app|Something went wrong|Failed to load, try again|Invalid link|Check the amount limits|Verification failed|Your rank|Please join the channel/group first|Verified & Rewarded|Account Banned|Your account has been suspended. Contact support if you think this is a mistake.|Theme|Reset|Please open this app from Telegram"],
+zh:["🇨🇳","中文","矿机|任务|排行|邀请|我的|Kyro|USDT|钻石|能量|领取|重新开始挖矿|补充能量|下次领取|就绪|频道任务|赞助任务|观看广告|开始|验证中…|完成 ✓|你|复制|链接已复制!|好友|收益|提现|最低|最高|语言|等级|能量不足|观看广告|申请已提交|金额或地址无效|取消|确认|地址 / ID|金额|选择方式|请稍候|今日已达上限|赞助浏览|待审核|已批准|已拒绝|提现记录|网络错误|会话已过期，请重新打开|出错了|加载失败，请重试|链接无效|请检查金额限制|验证失败|你的排名|请先加入频道/群组|验证成功并已发放奖励|账号已被封禁|你的账号已被暂停。如有误请联系客服。|主题|重置|请从 Telegram 打开此应用"],
+ru:["🇷🇺","Русский","Майнер|Задания|Рейтинг|Друзья|Профиль|Kyro|USDT|Алмаз|Энергия|Забрать|Перезапуск майнинга|Пополнить энергию|Следующий сбор через|Готово|Задания каналов|Спонсорские задания|Просмотр рекламы|Старт|Проверка…|Готово ✓|Вы|Копировать|Ссылка скопирована!|Друзья|Заработано|Вывод|Мин.|Макс.|Язык|Уровень|Недостаточно энергии|Смотреть рекламу|Заявка отправлена|Неверная сумма или адрес|Отмена|Подтвердить|Адрес / ID|Сумма|Выберите способ|Подождите немного|Дневной лимит исчерпан|Спонсорский просмотр|В ожидании|Одобрено|Отклонено|История выводов|Ошибка сети|Сессия истекла, откройте заново|Что-то пошло не так|Не удалось загрузить, повторите|Недопустимая ссылка|Проверьте лимиты суммы|Проверка не пройдена|Ваше место|Сначала вступите в канал/группу|Проверено, награда выдана|Аккаунт заблокирован|Ваш аккаунт приостановлен. Если это ошибка, обратитесь в поддержку.|Тема|Сбросить|Откройте приложение из Telegram"],
+ar:["🇸🇦","العربية","المُعدِّن|المهام|الترتيب|دعوة|الملف|Kyro|USDT|الماس|الطاقة|استلام|إعادة بدء التعدين|إعادة الطاقة|الاستلام بعد|جاهز|مهام القنوات|مهام الرعاة|مشاهدة الإعلانات|ابدأ|جارٍ التحقق…|تم ✓|أنت|نسخ|تم نسخ الرابط!|الأصدقاء|الأرباح|سحب|الأدنى|الأقصى|اللغة|المستوى|الطاقة غير كافية|شاهد إعلانًا|تم إرسال الطلب|مبلغ أو عنوان غير صالح|إلغاء|تأكيد|العنوان / المعرّف|المبلغ|اختر طريقة|يرجى الانتظار قليلًا|تم بلوغ الحد اليومي|مشاهدة برعاية|قيد المراجعة|تمت الموافقة|مرفوض|سجل السحب|خطأ في الشبكة|انتهت الجلسة، أعد فتح التطبيق|حدث خطأ ما|فشل التحميل، حاول مجددًا|رابط غير صالح|تحقق من حدود المبلغ|فشل التحقق|ترتيبك|يرجى الانضمام إلى القناة/المجموعة أولاً|تم التحقق ومنح المكافأة|الحساب محظور|تم تعليق حسابك. تواصل مع الدعم إذا كنت تعتقد أن هذا خطأ.|السمة|إعادة ضبط|يرجى فتح التطبيق من تيليجرام"],
+fr:["🇫🇷","Français","Mineur|Tâches|Classement|Inviter|Profil|Kyro|USDT|Diamant|Énergie|Récupérer|Relancer le minage|Recharger l’énergie|Prochain gain dans|Prêt|Tâches chaîne|Tâches sponsors|Vidéos pub|Début|Vérification…|Fait ✓|Vous|Copier|Lien copié !|Amis|Gains|Retirer|Min|Max|Langue|Niveau|Énergie insuffisante|Voir une pub|Demande envoyée|Montant ou adresse invalide|Annuler|Confirmer|Adresse / ID|Montant|Choisir une méthode|Patientez un instant|Limite quotidienne atteinte|Vue sponsorisée|En attente|Approuvé|Rejeté|Historique des retraits|Erreur réseau|Session expirée, rouvrez l’app|Une erreur est survenue|Échec du chargement, réessayez|Lien invalide|Vérifiez les limites du montant|Échec de la vérification|Votre rang|Rejoignez d’abord le canal/groupe|Vérifié et récompensé|Compte banni|Votre compte a été suspendu. Contactez le support si c’est une erreur.|Thème|Réinitialiser|Ouvrez cette application depuis Telegram"],
+pt:["🇧🇷","Português","Minerador|Tarefas|Ranking|Convidar|Perfil|Kyro|USDT|Diamante|Energia|Coletar|Reiniciar mineração|Recarregar energia|Próxima coleta em|Pronto|Tarefas de canal|Tarefas de patrocinadores|Ver anúncios|Iniciar|Verificando…|Feito ✓|Você|Copiar|Link copiado!|Amigos|Ganhos|Sacar|Mín|Máx|Idioma|Nível|Energia insuficiente|Ver anúncio|Pedido enviado|Valor ou endereço inválido|Cancelar|Confirmar|Endereço / ID|Valor|Escolha um método|Aguarde um momento|Limite diário atingido|Visualização patrocinada|Pendente|Aprovado|Rejeitado|Histórico de saques|Erro de rede|Sessão expirada, reabra o app|Algo deu errado|Falha ao carregar, tente de novo|Link inválido|Verifique os limites do valor|Falha na verificação|Sua posição|Entre primeiro no canal/grupo|Verificado e recompensado|Conta banida|Sua conta foi suspensa. Contate o suporte se achar que foi um engano.|Tema|Redefinir|Abra este app pelo Telegram"],
+es:["🇪🇸","Español","Minero|Tareas|Ranking|Invitar|Perfil|Kyro|USDT|Diamante|Energía|Reclamar|Reiniciar minería|Recargar energía|Próximo reclamo en|Listo|Tareas de canal|Tareas de patrocinadores|Ver anuncios|Iniciar|Verificando…|Hecho ✓|Tú|Copiar|¡Enlace copiado!|Amigos|Ganado|Retirar|Mín|Máx|Idioma|Nivel|Energía insuficiente|Ver anuncio|Solicitud enviada|Monto o dirección inválidos|Cancelar|Confirmar|Dirección / ID|Monto|Elige un método|Espera un momento|Límite diario alcanzado|Vista patrocinada|Pendiente|Aprobado|Rechazado|Historial de retiros|Error de red|Sesión caducada, reabre la app|Algo salió mal|Error al cargar, inténtalo de nuevo|Enlace inválido|Revisa los límites del monto|Verificación fallida|Tu posición|Únete primero al canal/grupo|Verificado y recompensado|Cuenta bloqueada|Tu cuenta ha sido suspendida. Contacta con soporte si crees que es un error.|Tema|Restablecer|Abre esta app desde Telegram"],
+vi:["🇻🇳","Tiếng Việt","Đào|Nhiệm vụ|Xếp hạng|Mời|Hồ sơ|Kyro|USDT|Kim cương|Năng lượng|Nhận|Khởi động lại đào|Nạp năng lượng|Nhận tiếp sau|Sẵn sàng|Nhiệm vụ kênh|Nhiệm vụ nhà tài trợ|Xem quảng cáo|Bắt đầu|Đang xác minh…|Xong ✓|Bạn|Sao chép|Đã sao chép!|Bạn bè|Thu nhập|Rút|Tối thiểu|Tối đa|Ngôn ngữ|Cấp|Không đủ năng lượng|Xem quảng cáo|Đã gửi yêu cầu|Số tiền hoặc địa chỉ không hợp lệ|Hủy|Xác nhận|Địa chỉ / ID|Số tiền|Chọn phương thức|Vui lòng chờ một chút|Đã đạt giới hạn hằng ngày|Lượt xem tài trợ|Đang chờ|Đã duyệt|Đã từ chối|Lịch sử rút tiền|Lỗi mạng|Phiên hết hạn, hãy mở lại ứng dụng|Đã xảy ra lỗi|Tải thất bại, thử lại|Liên kết không hợp lệ|Kiểm tra giới hạn số tiền|Xác minh thất bại|Hạng của bạn|Vui lòng tham gia kênh/nhóm trước|Đã xác minh & nhận thưởng|Tài khoản bị khóa|Tài khoản của bạn đã bị tạm ngưng. Hãy liên hệ hỗ trợ nếu đây là nhầm lẫn.|Giao diện|Đặt lại|Vui lòng mở ứng dụng từ Telegram"]};
+const D={};for(const c in LANGS){const v=LANGS[c][2].split("|");D[c]={};KEYS.forEach((k,i)=>D[c][k]=v[i])}
+let lang="bn";const t=k=>D[lang][k]??D.en[k]??k;
+const num=n=>{try{return Math.floor(n).toLocaleString(lang)}catch{return Math.floor(n)}};
+const fmt=(v,c)=>c==="usdt"?(+v).toFixed(2):num(v);
+
+/* ===== helpers carried over from the previous build ===== */
+const P={miner:"M13 2 4 14h7l-1 8 9-12h-7z",tasks:"M9 11l3 3 8-8M4 5h10M4 12h3M4 19h16",rank:"M6 20v-8M12 20V4M18 20v-12",invite:"M16 20v-2a4 4 0 0 0-8 0v2M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",profile:"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"};
+const ic=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n]}"/></svg>`;
+let tt;const toast=m=>{const e=document.getElementById("toast");e.textContent=m;e.className="s";clearTimeout(tt);tt=setTimeout(()=>e.className="",1800)};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const THEMES={coral:["#ef4444","#f97316"],cyan:["#06b6d4","#3b82f6"],emerald:["#10b981","#84cc16"],amber:["#f59e0b","#eab308"]};
+const MI={binance:'<svg viewBox="0 0 24 24" width="26" height="26" fill="#fff"><path d="M12 3l3 3-3 3-3-3zM6 9l3 3-3 3-3-3zM18 9l3 3-3 3-3-3zM12 15l3 3-3 3-3-3zM12 9l3 3-3 3-3-3z"/></svg>',usdt:'<svg viewBox="0 0 24 24" width="26" height="26"><text x="12" y="19" text-anchor="middle" font-size="20" font-weight="800" fill="#fff">₮</text></svg>'};
+const logo=m=>`<div class="logo" style="background:${esc(m.c)}">${m.img&&/^(https:|data:image)/.test(m.img)?`<img alt="" src="${esc(m.img)}" style="width:100%;height:100%;border-radius:12px;object-fit:cover">`:MI[m.id]||esc(m.name[0])}</div>`;
+const langModal=()=>`<div class="h" style="margin-top:0">${t("language")}</div>`+Object.keys(LANGS).map(c=>`<div class="opt ${c===lang?"on":""}" data-a="pick" data-v="${c}"><span>${LANGS[c][0]}</span><b>${LANGS[c][1]}</b></div>`).join("");
+/* ===== Env: public values only. The anon key is safe client-side; service_role must NEVER appear here. ===== */
+const E0=window.KYRO_ENV||{},PH=v=>!v||/YOUR_|^x$/i.test(String(v));
+const API=(()=>{let a=String(E0.API||"").trim();if(!a&&E0.URL)a=String(E0.URL).trim().replace(/\/+$/,"")+"/functions/v1/kyro";return a.replace(/\/+$/,"")})(); // normalized API base
+const E={URL:String(E0.URL||"").trim().replace(/\/+$/,""),ANON:String(E0.ANON||"").trim(),API,BOT:String(E0.BOT||""),APP:String(E0.APP||"")};
+const ENV_BAD=PH(E.URL)||PH(E.ANON)||PH(E.API)||!/^https:\/\//.test(E.API);
+const DEBUG=/[?&]debug=1/.test(location.search)||(()=>{try{return localStorage.getItem("kyro_debug")==="1"}catch{return false}})(); // ?debug=1 shows diagnostics
+const DIAG={api:API,origin:location.origin,inTelegram:!!window.Telegram?.WebApp?.initData,envBad:ENV_BAD,last:null};
+const tg=window.Telegram?.WebApp;try{tg?.ready();tg?.expand()}catch(e){}
+const ls={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+const lsJ=(k,d)=>{try{return JSON.parse(ls.get(k))??d}catch{return d}}; // localStorage = UI prefs only, never balances/config
+const user=tg?.initDataUnsafe?.user||{first_name:"Guest"}; // display only; the server trusts signed initData, never this
+let NOTG=false,BANNED=null,TGID=0,SB,CFG=null,ME=null,UT={},WD=[],LB=null,RF=null,skew=0,tab="miner",modal=null,W={m:null},B={},FATAL=null,sy,lastCd=0;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms)),$v=id=>document.getElementById(id).value,nowS=()=>Date.now()+skew;
+const ERR={E_NET:"errNet",E_AUTH:"errAuth",E_ENERGY:"noEnergy",E_BALANCE:"invalid",E_COOLDOWN:"adWait",E_CAP:"adCap",E_LINK:"errLink",E_LIMIT:"errLimit",E_VERIFY:"errVerify",E_JOIN:"errJoin",E_AD:"adFail",E_BANNED:"banned",E_ENV:"errNet",E_HTTP:"errNet"};
+const errMsg=c=>t(ERR[c]||"errGeneric");
+function setLang(c,p=true){if(!LANGS[c])return;lang=c;document.documentElement.lang=c;document.documentElement.dir=c==="ar"?"rtl":"ltr";if(p){ls.set("kyro_ui",JSON.stringify({...lsJ("kyro_ui",{}),lang:c}));try{tg?.CloudStorage?.setItem("lang",c)}catch{}}render()}
+/* Link validation: only https:// (incl. t.me) or @handle; everything else is rejected */
+const safeUrl=u=>{u=String(u||"").trim();if(/^@[A-Za-z0-9_]{4,32}$/.test(u))return"https://t.me/"+u.slice(1);if(/^t\.me\//.test(u))u="https://"+u;try{const x=new URL(u);return x.protocol==="https:"?x.href:null}catch{return null}};
+const openLink=u=>{try{/^https:\/\/t\.me\//.test(u)&&tg?.openTelegramLink?tg.openTelegramLink(u):tg?.openLink?tg.openLink(u):window.open(u,"_blank","noopener")}catch{}};
+
+/* ===== Backend: every mutation goes through the Edge Function (verifies Telegram initData, runs atomic RPCs) ===== */
+async function api(a,b={}){
+ if(ENV_BAD)return diag({error:"E_ENV"},"env.js still has placeholder/invalid URL, ANON or API (API must be https://<ref>.supabase.co/functions/v1/kyro)");
+ let r;try{r=await fetch(E.API,{method:"POST",headers:{"Content-Type":"application/json",apikey:E.ANON,Authorization:"Bearer "+E.ANON},body:JSON.stringify({a,initData:tg?.initData||"",...b})})}
+ catch(e){return diag({error:"E_NET"},"fetch failed: "+(e&&e.message||e)+" -> CORS (APP_ORIGIN must equal "+location.origin+"), wrong API URL, DNS or offline")}
+ let d=null,txt="";try{txt=await r.text();d=JSON.parse(txt)}catch{}
+ if(!d||typeof d!=="object")return diag({error:"E_HTTP",status:r.status},"HTTP "+r.status+" non-JSON: "+txt.slice(0,160)+(r.status===404?" -> function not deployed as 'kyro'?":r.status===401?" -> redeploy with --no-verify-jwt":""));
+ if(d.now)skew=d.now-Date.now();if(r.status>=400)diag(d,"HTTP "+r.status+" "+(d.error||""));return d}
+function diag(d,note){DIAG.last={at:new Date().toISOString(),note};if(DEBUG)console.warn("[kyro]",note);return d}
+const act=async(a,b={},q)=>{const r=await api(a,{ref:crypto.randomUUID(),...b});if(r.error&&!(q&&r.error==="E_AD"))toast(errMsg(r.error));return r}; // new ref per tap = idempotency key
+async function lock(k,fn){if(B[k])return;B[k]=1;render();try{await fn()}finally{B[k]=0;await sync();render()}} // per-action busy lock + always re-sync from server
+function mk(jwt){SB=supabase.createClient(E.URL,E.ANON,{global:{headers:{Authorization:"Bearer "+jwt}}});SB.realtime.setAuth(jwt)}
+async function sync(){try{await sync_()}catch(e){diag({},"sync: "+(e&&e.message||e))}}
+async function sync_(){if(!SB||!TGID)return;
+ const[s,m,k,u,ut,w,lb,rf]=await Promise.all([SB.from("app_settings").select("*").single(),SB.from("withdraw_methods").select("*"),SB.from("tasks").select("*").order("id"),
+  SB.from("users").select("*").eq("tg_id",TGID).maybeSingle(),SB.from("user_tasks").select("*").eq("tg_id",TGID),
+  SB.from("withdrawals").select("*").eq("tg_id",TGID).order("id",{ascending:false}).limit(20),
+  tab==="rank"?SB.rpc("leaderboard"):null,tab==="invite"?SB.rpc("referral_stats"):null]);
+ const er=[s,u].find(x=>x.error);if(er)diag({},"read failed: "+er.error.message+" -> APP_JWT_SECRET must be the project JWT secret and schema.sql must be run");
+ if(s.data)CFG={...s.data,methods:(m.data||[]).filter(x=>x.active).map(x=>({...x,img:x.icon_url,c:/^#[0-9a-f]{3,8}$/i.test(x.color||"")?x.color:"#444"})),tasks:(k.data||[]).filter(x=>x.active)};
+ if(u.data)ME=u.data;UT=Object.fromEntries((ut.data||[]).map(x=>[x.task_id,x]));WD=w.data||[];if(lb?.data)LB=lb.data;if(rf?.data)RF=rf.data}
+function subscribe(){let ch=SB.channel("kyro");
+ const on=(table,f)=>{ch=ch.on("postgres_changes",{event:"*",schema:"public",table,...(f?{filter:f}:{})},()=>{clearTimeout(sy);sy=setTimeout(()=>sync().then(render),150)})};
+ ["app_settings","withdraw_methods","tasks"].forEach(x=>on(x));["users","user_tasks","withdrawals"].forEach(x=>on(x,`tg_id=eq.${TGID}`));ch.subscribe()}
+async function boot(){const q=new URLSearchParams(location.search).get("lang"),pf=lsJ("kyro_ui",{}).lang;
+ setLang(LANGS[q]?q:LANGS[pf]?pf:"bn",!!LANGS[q]);
+ if(DEBUG&&!ENV_BAD){try{const h=await fetch(E.API+"/health");DIAG.health={status:h.status,body:(await h.text()).slice(0,200)}}catch(e){DIAG.health="FAILED: "+(e&&e.message)+" (CORS / wrong API URL)"}}
+ if(!tg?.initData){NOTG=true;return render()} // opened in a normal browser: friendly screen instead of a blank error
+ if(typeof supabase==="undefined"){FATAL="E_NET";diag({},"supabase-js failed to load (CDN blocked?)");return render()}
+ const r=await api("auth");if(r.error==="E_BANNED"){BANNED=r.reason||"";return render()}if(r.error){FATAL=r.error;return render()}
+ TGID=r.tg_id;mk(r.jwt);await sync();if(!CFG||!ME){FATAL="E_AUTH";return render()}subscribe();render();
+ setInterval(async()=>{const x=await api("auth");if(x.jwt){SB.removeAllChannels();mk(x.jwt);subscribe()}},50*60000)} // refresh the 1h realtime JWT
+
+/* ===== Ads: config comes from app_settings.ad_networks (admin-controlled, live). Each ad = server session (ad_start) -> SDK -> server confirms via S2S postback (or timed fallback) -> restart/task consumes it ===== */
+let LA={};
+const loadSdk=(src,attrs={})=>new Promise(res=>{if(document.querySelector('script[src="'+src+'"]'))return res();const s=document.createElement("script");s.src=src;Object.entries(attrs).forEach(([k,v])=>s.setAttribute(k,v));s.onload=res;s.onerror=res;document.head.appendChild(s)});
+/* SDK loader hooks: ids come from settings and are validated. Check each network's current docs before launch. */
+const NET={adsgram:async c=>{await loadSdk("https://sad.adsgram.ai/js/sad.min.js");if(!window.Adsgram)return false;const r=await window.Adsgram.init({blockId:String(c.block_id)}).show();return !!r?.done},
+ monetag:async(c,tok)=>{const z=String(c.zone_id);if(!/^\d+$/.test(z))return false;await loadSdk("https://libtl.com/sdk.js",{"data-zone":z,"data-sdk":"show_"+z});const f=window["show_"+z];if(!f)return false;await(c.format==="popup"?f("pop"):f({ymid:tok}));return true},
+ richads:async c=>{await loadSdk("https://richinfo.co/richpartners/telegram/js/tg-ob.js");if(!window.TelegramAdsController)return false;const x=new window.TelegramAdsController();x.initialize({pubId:String(c.pub_id),appId:String(c.widget_id)});await x.triggerInterstitialBanner();return true}};
+async function showAd(){const N=CFG.ad_networks||{};
+ for(const n of[CFG.ads.primary,CFG.ads.fallback]){const c=N[n];if(!c||!c.on||!NET[n])continue;
+  const s=await api("ad_start",{network:n});if(s.error){toast(errMsg(s.error));continue}
+  try{if(await NET[n](c,s.token)){if(c.mode==="timed")await sleep(15500);LA[n]=Date.now();return{token:s.token,mode:c.mode}}}catch{}}
+ return null}
+const actAd=async(name,b,a)=>{let r;for(let i=0;i<5;i++){r=await act(name,{...b,session:a.token},i<4);if(r.error!=="E_AD"||a.mode!=="s2s")return r;await sleep(1500)}return r}; // s2s: wait for the network postback
+const cdLeft=()=>{const n=CFG.ads.primary,c=CFG.ad_networks?.[n];return c&&LA[n]?Math.max(0,Math.ceil((LA[n]+c.cooldown*1000-Date.now())/1000)):0};
+const UT_=()=>lsJ("kyro_ui",{}).theme,hx6=v=>/^#[0-9a-f]{6}$/i.test(v||"");
+function applyTheme(){const rs=document.documentElement.style,x=CFG?.theme_colors,K={pr:"--pr",or:"--or",bg:"--bg",card:"--card",tx:"--tx"},hx=v=>/^#[0-9a-f]{6}$/i.test(v||"");
+ Object.values(K).concat("--btn").forEach(v=>rs.removeProperty(v));
+ if(CFG?.theme==="custom"&&x){for(const k in K)if(hx(x[k]))rs.setProperty(K[k],x[k]);if(hx(x.btn))rs.setProperty("--btn",x.btn)}
+ else{const th=THEMES[CFG?.theme]||THEMES.coral;rs.setProperty("--pr",th[0]);rs.setProperty("--or",th[1])}
+ const u=UT_();if(u&&hx6(u[0])&&hx6(u[1])){rs.setProperty("--pr",u[0]);rs.setProperty("--or",u[1])}} // personal override (UI preference)
+const frac=()=>ME?.phase==="running"?Math.min(1,(nowS()-Date.parse(ME.cycle_start))/(CFG.cycle_sec*1000)):0;
+const level=()=>Math.floor(Math.sqrt(ME.kyro_balance/200))+1;
+const rst=()=>{if(B.restart)return{l:"…",d:1};const c=cdLeft();return{l:`${t("restart")} · ${ME.ads_step}/${CFG.req_ads}${c?" · "+c+"s":""}`,d:ME.phase!=="idle"||c>0}};
+
+const doTask=async k=>{let a=null;
+ if(k.type==="ad"){a=await showAd();if(!a)return toast(t("adFail"))}else{const u=safeUrl(k.url);if(!u)return toast(t("errLink"));openLink(u);await sleep(1500)}
+ const r=a?await actAd("task",{task:k.id},a):await act("task",{task:k.id});
+ if(r?.started){await sleep(5200);const r2=await act("task",{task:k.id});if(r2&&!r2.error)toast(t("okVerified"))}else if(r&&!r.error&&!a)toast(t("okVerified"))}; // verified & rewarded
+const setUserTheme=(p,o)=>{const u=lsJ("kyro_ui",{});u.theme=[p,o];ls.set("kyro_ui",JSON.stringify(u));applyTheme();const pv=document.getElementById("tpv");if(pv)pv.style.background=`linear-gradient(90deg,${p},${o})`};
+const themeModal=()=>{const u=UT_()||[],th=THEMES[CFG.theme]||THEMES.coral,p=hx6(u[0])?u[0]:th[0],o=hx6(u[1])?u[1]:th[1];
+ return `<div class="h" style="margin-top:0">${t("theme")}</div><div class="row wr">${Object.keys(THEMES).map(k=>`<span class="chip" data-a="tpre" data-v="${k}"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${THEMES[k][0]}"></i> ${k}</span>`).join("")}</div>
+ <div class="row" style="margin:12px 0"><label class="fl" style="flex:1">1<input id="tc0" data-tc type="color" value="${p}"></label><label class="fl" style="flex:1">2<input id="tc1" data-tc type="color" value="${o}"></label></div>
+ <div class="card"><div id="tpv" style="height:10px;border-radius:9px;background:linear-gradient(90deg,${p},${o});margin-bottom:10px"></div><button class="btn w">${t("collect")}</button></div>
+ <button class="btn g w" data-a="treset">${t("reset")}</button>`};
+document.addEventListener("input",e=>{if(e.target.dataset&&e.target.dataset.tc!==undefined)setUserTheme(document.getElementById("tc0").value,document.getElementById("tc1").value)}); // live preview
+const A={
+ retry:()=>location.reload(),theme:()=>{modal="theme";render()},tpre:e=>{const th=THEMES[e.dataset.v];setUserTheme(th[0],th[1]);render()},treset:()=>{const u=lsJ("kyro_ui",{});delete u.theme;ls.set("kyro_ui",JSON.stringify(u));applyTheme();render()},
+ tab:e=>{tab=e.dataset.v;W.m=null;render();sync().then(render)},lang:()=>{modal="lang";render()},pick:e=>{modal=null;setLang(e.dataset.v)},close:()=>{modal=null;render()},
+ collect:()=>lock("claim",()=>act("claim")),refill:()=>lock("refill",()=>act("refill")),
+ restart:()=>lock("restart",async()=>{if(ME.energy<=0)return toast(t("noEnergy"));const a=await showAd();if(!a)return toast(t("adFail"));await actAd("restart",{},a)}),
+ task:e=>lock("t"+e.dataset.v,()=>doTask(CFG.tasks.find(x=>x.id==e.dataset.v))),
+ copy:async()=>{try{await navigator.clipboard.writeText(lnk())}catch{}toast(t("copied"))},
+ wd:()=>{tab="wd";W.m=null;render()},wdm:e=>{W.m=e.dataset.v;render()},wdback:()=>{W.m=null;render()},
+ wdgo:()=>lock("wd",async()=>{const m=CFG.methods.find(x=>x.id===W.m),a=+$v("amt"),ad_=$v("addr").trim();
+  if(!(a>=m.min&&a<=m.max)||a>ME.usdt_balance||ad_.length<4)return toast(t("errLimit"));
+  const r=await act("withdraw",{method:m.id,address:ad_,amount:a});if(!r.error){W.m=null;tab="profile";toast(t("wdOk"))}})};
+document.addEventListener("click",e=>{const el=e.target.closest("[data-a]");if(el&&A[el.dataset.a])A[el.dataset.a](el)});
+const lnk=()=>`https://t.me/${E.BOT}${E.APP?"/"+E.APP:""}?startapp=ref_${TGID}`;
+
+/* ===== Views (all dynamic text goes through esc()) ===== */
+const R=2*Math.PI*100;
+const header=()=>`<div class="row sp" style="margin-bottom:12px"><div class="row"><div class="av">${esc((user.first_name||"U")[0])}</div><div><b>${esc(user.first_name)}</b><div><span class="badge">${t("level")} ${level()}</span></div></div></div><span class="chip" data-a="lang">${LANGS[lang][0]} ${lang.toUpperCase()}</span></div>
+<div class="grid3"><div class="stat"><span class="mu">${t("kyro")}</span><b>${num(ME.kyro_balance)}</b></div><div class="stat"><span class="mu">${t("usdt")}</span><b>${fmt(ME.usdt_balance,"usdt")}</b></div><div class="stat"><span class="mu">💎 ${t("diamond")}</span><b>${num(ME.diamond_balance)}</b></div></div>
+<div class="row sp mu" style="margin-bottom:4px"><span>${t("energy")}</span><span>${ME.energy}%</span></div><div class="bar t" style="margin-bottom:12px"><i style="width:${ME.energy}%;background:var(--ok)"></i></div>`;
+const badge=s=>`<span class="badge ${s==="approved"?"t":s==="rejected"?"r":""}">${t(s)}</span>`;
+const hist=()=>WD.length?`<div class="h">${t("history")}</div>`+WD.map(r=>`<div class="card" style="padding:10px 14px"><div class="row sp"><b>${fmt(r.amount,"usdt")} USDT · ${esc(r.method_id)}</b>${badge(r.status)}</div>${r.admin_note?`<div class="mu">${esc(r.admin_note)}</div>`:""}</div>`).join(""):"";
+const views={
+miner:()=>`<div class="core"><svg viewBox="0 0 230 230"><circle cx="115" cy="115" r="100" fill="none" stroke="#1e2a3b" stroke-width="12"/><circle id="ring" cx="115" cy="115" r="100" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="${R}" stroke-dashoffset="${R}" style="stroke:var(--or);filter:drop-shadow(0 0 8px var(--pr))"/></svg>
+<div class="mid"><div class="big" style="font-size:28px;color:var(--or)">+${num(CFG.kyro_rate)}</div><div class="mu">Kyro</div><div class="mu" id="tm"></div></div></div>
+<button class="btn w" id="claim" data-a="collect">${t("collect")}</button>
+<button class="btn g w" id="rbtn" style="margin-top:10px" data-a="restart"></button>
+<div class="bar t" style="margin-top:8px"><i style="width:${ME.ads_step/CFG.req_ads*100}%"></i></div>
+<button class="btn g w" style="margin-top:12px" data-a="refill" ${ME.energy>=100||B.refill?"disabled":""}>🔋 ${t("refill")} · ${fmt(CFG.refill_amt,CFG.refill_cur)} ${t(CFG.refill_cur)}</button>`,
+tasks:()=>["channel","sponsor","ad"].map(c=>`<div class="h">${t(c==="ad"?"sponsored":c)}</div>`+CFG.tasks.filter(k=>k.type===c).map(k=>{const p=UT[k.id]?.progress||0,d=UT[k.id]?.done,cd=k.type==="ad"?cdLeft():0,su=safeUrl(k.url);
+ return `<div class="card"><div class="row sp"><div><b>${esc(k.name)}</b><div class="mu">${esc(k.url||k.net)}${k.views>1?" · "+p+"/"+k.views:""}</div></div><div class="row"><span class="badge ${k.rwd==="usdt"?"t":""}">+${fmt(k.amt,k.rwd)} ${t(k.rwd)}</span>
+ <button class="btn s" data-a="task" data-v="${k.id}" ${d||B["t"+k.id]||cd>0||(c!=="ad"&&!su)?"disabled":""}>${d?t("done"):B["t"+k.id]?t("verify"):t("start")+(cd?" · "+cd+"s":"")}</button></div></div>
+ ${k.views>1?`<div class="bar" style="margin-top:8px"><i style="width:${p/k.views*100}%"></i></div>`:""}</div>`}).join("")).join(""),
+rank:()=>{if(!LB)return"";const m=LB.me||{};return `<div class="card row sp me" style="position:sticky;top:0;z-index:2"><b>${t("yourRank")}: #${num(m.rank||0)}</b><span class="badge">${num(m.kyro||0)} Kyro</span></div>`+
+ (LB.top||[]).map((u,i)=>`<div class="card row sp" style="padding:10px 14px"><div class="row"><span class="rk ${i<3?"t"+(i+1):""}">${num(i+1)}</span><b>${esc(u.n)}</b></div><span class="badge">${num(u.k)} Kyro</span></div>`).join("")},
+invite:()=>{const r=RF||{count:0,reward:0,friends:[]};return `<div class="grid3" style="grid-template-columns:1fr 1fr"><div class="stat"><span class="mu">${t("friends")}</span><b>${num(r.count)}</b></div><div class="stat"><span class="mu">💎 ${t("earned")}</span><b>${num(r.reward)}</b></div></div>
+<div class="card"><div class="mu">${t("invite")}</div><div class="lnk" dir="ltr">${esc(lnk())}</div><button class="btn w" data-a="copy">${t("copy")}</button></div><div class="h">${t("friends")}</div>`+
+ (r.friends||[]).map(f=>`<div class="card row sp" style="padding:10px 14px"><div class="row"><div class="av" style="width:30px;height:30px">${esc((f||"?")[0])}</div><b>${esc(f)}</b></div><span class="badge t">+${CFG.dia_per_invite} 💎</span></div>`).join("")},
+profile:()=>{const lv=level(),a=(lv-1)**2*200,b=lv*lv*200;return `<div class="card"><div class="row sp"><b>${esc(user.first_name)} <span class="mu">@${esc(user.username||"user")}</span></b><span class="badge">${t("level")} ${lv}</span></div><div class="bar" style="margin-top:10px"><i style="width:${(ME.kyro_balance-a)/(b-a)*100}%"></i></div></div>
+<div class="card"><div class="mu">${t("usdt")}</div><div class="big" style="margin:4px 0 10px">${fmt(ME.usdt_balance,"usdt")}</div><button class="btn w" data-a="wd">${t("withdraw")}</button></div>
+<div class="card row sp" data-a="theme" style="cursor:pointer"><span>${t("theme")}</span><span>🎨 ›</span></div><div class="card row sp" data-a="lang" style="cursor:pointer"><span>${t("language")}</span><span>${LANGS[lang][0]} ${LANGS[lang][1]} ›</span></div>${hist()}`},
+wd:()=>{if(!W.m)return `<div class="h">${t("choose")}</div>`+CFG.methods.map(m=>`<div class="card row sp" data-a="wdm" data-v="${esc(m.id)}" style="cursor:pointer"><div class="row">${logo(m)}<div><b>${esc(m.name)}</b><div class="mu">${t("min")} ${m.min} · ${t("max")} ${m.max} USDT</div></div></div><span class="mu">›</span></div>`).join("");
+ const m=CFG.methods.find(x=>x.id===W.m);if(!m){W.m=null;return""}return `<div class="row" style="margin-bottom:10px"><button class="btn g s" data-a="wdback">‹</button>${logo(m)}<b>${esc(m.name)}</b></div>
+ <div class="card"><label class="fl">${t("address")}<input id="addr" dir="ltr" maxlength="120"></label><label class="fl">${t("amount")} (USDT)<input id="amt" type="number" inputmode="decimal" dir="ltr" value="${m.min}"></label>
+ <div class="mu">${t("min")}: ${m.min} · ${t("max")}: ${m.max} · ${t("usdt")}: ${fmt(ME.usdt_balance,"usdt")}</div><button class="btn w" style="margin-top:10px" data-a="wdgo" ${B.wd?"disabled":""}>${t("confirm")}</button></div>`}};
+
+function render(){const y=scrollY;applyTheme();
+ const app=document.getElementById("app");
+ if(BANNED!==null||ME?.is_banned)app.innerHTML=`<div class="card" style="margin-top:18vh;text-align:center"><div style="font-size:42px">🚫</div><b style="font-size:20px">${t("banned")}</b><div class="mu" style="margin:8px 0">${t("bannedHelp")}</div>${(BANNED||ME?.ban_reason)?`<div class="badge r">${esc(BANNED||ME.ban_reason)}</div>`:""}</div>`;
+ else if(NOTG)app.innerHTML=`<div class="card" style="margin-top:20vh;text-align:center"><div style="font-size:36px">✈️</div><b>${t("openTg")}</b></div>`;
+ else if(FATAL)app.innerHTML=`<div class="card" style="margin-top:20vh;text-align:center">${esc(errMsg(FATAL))}<button class="btn w" data-a="retry" style="margin-top:12px">↻</button></div>`;
+ else if(!CFG||!ME)app.innerHTML=`<div class="card" style="margin-top:20vh">…</div>`;
+ else app.innerHTML=header()+views[tab]()+`<nav>${["miner","tasks","rank","invite","profile"].map(k=>`<button class="${k===tab||(tab==="wd"&&k==="profile")?"on":""}" data-a="tab" data-v="${k}">${ic(k)}${t(k)}</button>`).join("")}</nav>`+(modal?`<div class="ov" data-a="close"><div class="sheet" onclick="event.stopPropagation()">${modal==="theme"?themeModal():langModal()}</div></div>`:"");
+ if(DEBUG)app.insertAdjacentHTML("beforeend",`<pre class="mu" style="white-space:pre-wrap;word-break:break-all;margin:12px 0">${esc(JSON.stringify(DIAG,null,1))}</pre>`);
+ scrollTo(0,y);tick()}
+function tick(){if(!ME||!CFG)return;const r=document.getElementById("ring");
+ if(r){const f=frac(),idle=ME.phase==="idle",s=ME.phase==="running"?Math.ceil(Math.max(0,CFG.cycle_sec*1000-(nowS()-Date.parse(ME.cycle_start)))/1000):0;
+  r.setAttribute("stroke-dashoffset",R*(1-f));const tm=document.getElementById("tm");
+  if(tm)tm.textContent=idle?ME.ads_step+"/"+CFG.req_ads:f>=1?t("ready"):`${t("next")} ${String(Math.floor(s/3600)).padStart(2,"0")}:${String(Math.floor(s/60)%60).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
+  const c=document.getElementById("claim");if(c)c.disabled=f<1||!!B.claim;
+  const b=document.getElementById("rbtn");if(b){const x=rst();b.textContent=x.l;b.disabled=!!x.d}}
+ if(tab==="tasks"&&cdLeft()!==lastCd){lastCd=cdLeft();render()}} // cooldown countdown on ad task buttons
+setInterval(tick,500);boot().catch(e=>{FATAL="E_NET";diag({},"boot: "+(e&&e.message||e));render()});
+
+</script>
+</body>
+</html>

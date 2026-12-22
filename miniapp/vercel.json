@@ -1,0 +1,3 @@
+{"headers":[{"source":"/env.js","headers":[{"key":"Cache-Control","value":"no-cache"}]},{"source":"/(.*)","headers":[
+{"key":"Content-Security-Policy","value":"default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org https://cdn.jsdelivr.net https://sad.adsgram.ai https://libtl.com https://richinfo.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https:; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; frame-src https:; frame-ancestors https://web.telegram.org https://*.telegram.org"},
+{"key":"X-Content-Type-Options","value":"nosniff"},{"key":"Referrer-Policy","value":"no-referrer"}]}]}

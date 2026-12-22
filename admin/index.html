@@ -1,0 +1,101 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Kyro Admin</title>
+<style>:root{color-scheme:dark;--bg:#080d14;--c:#101824;--bd:#1e2a3b;--tx:#eef2f7;--mu:#7f8ca3;--pr:#ef4444;--or:#f97316;--ok:#14b8a6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px system-ui,sans-serif}#app{max-width:900px;margin:0 auto;padding:14px}
+.card{background:var(--c);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:10px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}
+input,select{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px;color:var(--tx);font:inherit;width:100%}label{display:block;color:var(--mu);font-size:12px;flex:1;min-width:120px}
+button{background:linear-gradient(90deg,var(--pr),var(--or));border:0;border-radius:8px;padding:8px 12px;color:#fff;font:inherit;font-weight:600;cursor:pointer}button.g{background:var(--bg);border:1px solid var(--bd)}button.k{background:var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:5px;border-bottom:1px solid var(--bd);text-align:left}.mu{color:var(--mu);font-size:12px}.tab.on{border-color:var(--or)}</style></head>
+<body><div id="app"></div><script src="/env.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+/* Standalone admin site: deploy on its OWN origin (set ADMIN_ORIGIN in the Edge Function), behind an IP allowlist / Cloudflare Access.
+   No passwords or service_role keys here: Supabase Auth (email+password + TOTP) -> access token -> Edge Function checks admin_roles + aal2. */
+const E=window.KYRO_ENV;
+const BAD=!window.supabase||!E.URL||!E.ANON||/YOUR_/.test(E.URL+E.ANON);
+if(BAD){document.getElementById("app").innerHTML='<div class="card" style="max-width:420px;margin:15vh auto"><b>Configuration error</b><div class="mu">Edit admin/env.js (URL, ANON, API) or check that supabase-js loaded.</div></div>';throw new Error("admin env")}
+const API=String(E.API||E.URL+"/functions/v1/kyro").trim().replace(/\/+$/,"");
+const sb=supabase.createClient(E.URL,E.ANON),$=id=>document.getElementById(id),v=id=>$(id).value;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ERRS={E_AUTH:"Not authorised (admin role + TOTP 2FA required)",E_LINK:"Invalid URL: use https://, t.me/ or @handle",E_STATE:"Already processed",E_NET:"Network/CORS error: set the ADMIN_ORIGIN secret to "+location.origin+" and check API in env.js",E_LIMIT:"Check amount and reason (min 3 chars)",E_BALANCE:"Balance would go negative",E_GENERIC:"Server error"};
+const NEWT={type:"channel",rwd:"kyro",verify:"api",views:1,amt:0,active:true};
+let D=null,tab="set",ED={...NEWT},msg="",US=[],UQ="",SEL=null,ST=null;
+async function call(a,b={}){const{data:{session}}=await sb.auth.getSession();if(!session)return{error:"E_AUTH"};
+ try{return await(await fetch(API,{method:"POST",headers:{"Content-Type":"application/json",apikey:E.ANON,Authorization:"Bearer "+session.access_token},body:JSON.stringify({a,...b})})).json()}catch{return{error:"E_NET"}}}
+async function load(){const r=await call("adm_get");if(r.error){msg=ERRS[r.error]||r.error;D=null}else D=r;draw();if(D&&!CH)live()}
+async function run(a,b){const r=await call(a,b);msg=r.error?ERRS[r.error]||r.error:"Saved";await load()}
+async function login(){const{error}=await sb.auth.signInWithPassword({email:v("em"),password:v("pw")});if(error){msg=error.message;return draw()}
+ const f=(await sb.auth.mfa.listFactors()).data?.totp?.[0];if(!f){msg="Enroll a TOTP factor first (sb.auth.mfa.enroll). 2FA is mandatory.";return draw()}
+ const c=await sb.auth.mfa.challenge({factorId:f.id}),x=await sb.auth.mfa.verify({factorId:f.id,challengeId:c.data.id,code:v("code")});
+ if(x.error){msg=x.error.message;return draw()}load()}
+const F=(l,id,val,ty="text")=>`<label>${l}<input id="${id}" type="${ty}" value="${esc(val)}"></label>`;
+const O=(l,id,a,val)=>`<label>${l}<select id="${id}">${a.map(o=>`<option ${o===val?"selected":""}>${o}</option>`).join("")}</select></label>`;
+const NETS=["monetag","adsgram","richads"];
+const V={
+set:()=>{const s=D.settings,a=s.ads;return `<div class="card"><div class="row">${F("required_ads_to_restart","s_req_ads",s.req_ads,"number")}${F("Cycle seconds","s_cycle_sec",s.cycle_sec,"number")}${F("Kyro / cycle","s_kyro_rate",s.kyro_rate,"number")}${F("USDT / cycle","s_usdt_rate",s.usdt_rate,"number")}</div>
+<div class="row">${F("Energy drain %","s_energy_drain",s.energy_drain,"number")}${O("refill_cost_currency","s_refill_cur",["kyro","usdt"],s.refill_cur)}${F("refill_cost_amount","s_refill_amt",s.refill_amt,"number")}${F("Diamonds / invite","s_dia_per_invite",s.dia_per_invite,"number")}</div>
+<button data-a="saveS">Save (broadcasts live)</button></div>`},
+theme:()=>{const c=TC(),s=D.settings;return `<div class="card"><div class="row">${O("Preset (coral / cyan / emerald / amber keep working)","th_p",["coral","cyan","emerald","amber","custom"],s.theme)}</div><div class="row">${[["pr","Primary"],["or","Secondary"],["bg","Background"],["card","Card"],["tx","Text"],["btn","Button"]].map(([k,l])=>`<label>${l}<input id="c_${k}" type="color" value="${c[k]}" data-pv></label>`).join("")}</div>
+<div id="chk" class="mu" style="margin:8px 0"></div><div id="pvw" style="border-radius:14px;padding:14px;margin:8px 0"></div><button data-a="saveTh">Save theme (live in Mini Apps)</button><div class="mu">"custom" applies the six colors; presets ignore them.</div></div>`},
+ads:()=>{const a=D.settings.ads||{},N=D.settings.ad_networks||{};
+ const nb=(n,title,ex)=>{const c=N[n]||{};return `<div class="card"><div class="row sp"><b>${title}</b>${O("Status","n_"+n+"_on",["on","off"],c.on?"on":"off")}</div><div class="row">${ex(c)}${F("Reward (Kyro / view)","n_"+n+"_reward",c.reward??0,"number")}${F("Cooldown (s)","n_"+n+"_cooldown",c.cooldown??30,"number")}${F("Daily cap","n_"+n+"_daily_cap",c.daily_cap??50,"number")}${O("Verification","n_"+n+"_mode",["s2s","timed"],c.mode||"s2s")}</div><div class="mu">s2s = confirmed by the network's server postback (secure). timed = timed-click fallback: the server only checks that 15 s passed, so it is gameable. Use it only until S2S is set up.</div></div>`};
+ return `<div class="card"><div class="row">${O("Primary network","a_p",NETS,a.primary)}${O("Fallback network","a_f",NETS,a.fallback)}</div><div class="mu" style="margin-top:6px">Postback URL for each network dashboard: ${esc(API)}/ads/postback?net=NETWORK&amp;token={SESSION_TOKEN}&amp;event={UNIQUE_EVENT_ID}&amp;secret=AD_POSTBACK_SECRET. Adsgram can send uid=[userId] instead of token.</div></div>`+
+ nb("adsgram","Adsgram",c=>F("Block ID","n_adsgram_block_id",c.block_id||""))+nb("monetag","Monetag",c=>F("Zone ID","n_monetag_zone_id",c.zone_id||"")+O("Format","n_monetag_format",["rewarded_interstitial","popup"],c.format||"rewarded_interstitial"))+nb("richads","RichAds",c=>F("Pub ID","n_richads_pub_id",c.pub_id||"")+F("Widget ID","n_richads_widget_id",c.widget_id||""))+`<button data-a="saveAds">Save ads (live)</button>`},
+adstats:()=>{const N=D.settings.ad_networks||{},S=ST||{total:0,today:0,by_network:[]};
+ return `<div class="row"><div class="card" style="flex:1"><div class="mu">Total views</div><b style="font-size:22px">${S.total}</b></div><div class="card" style="flex:1"><div class="mu">Today</div><b style="font-size:22px">${S.today}</b></div></div>
+ <div class="card"><table><tr><th>Network</th><th>Total</th><th>Today</th><th>Timed (unverified)</th><th>Status</th></tr>${(S.by_network||[]).map(r=>`<tr><td>${r.network}</td><td>${r.total}</td><td>${r.today}</td><td>${r.timed}</td><td><button class="${N[r.network]?.on?"k":"g"}" data-a="ntog" data-v="${r.network}">${N[r.network]?.on?"ON · disable":"OFF · enable"}</button></td></tr>`).join("")}</table></div>`},
+users:()=>`<div class="card"><div class="row"><label>Search (name, @username or Telegram ID)<input id="uq" value="${esc(UQ)}"></label><button data-a="usearch">Search</button></div></div>`+(SEL?(SEL.m==="adj"?`<div class="card" style="border-color:var(--or)"><b>Adjust / Deduct points: ${esc(SEL.u.first_name)} (${SEL.u.tg_id})</b><div class="row">${O("Currency","ad_cur",["kyro","usdt","diamond"],"kyro")}${F("Amount (negative = deduct)","ad_amt","","number")}${F("Reason (required)","ad_reason","")}</div><div id="adprev" class="mu" style="margin:8px 0"></div><button data-a="adjgo">Apply</button> <button class="g" data-a="ucancel">Cancel</button></div>`:`<div class="card" style="border-color:var(--pr)"><b>${SEL.u.is_banned?"Unban":"Ban"} ${esc(SEL.u.first_name)} (${SEL.u.tg_id})</b><div class="row">${F("Reason shown to the user","bn_reason",SEL.u.ban_reason||"")}</div><button data-a="bango">${SEL.u.is_banned?"Unban":"Ban"} user</button> <button class="g" data-a="ucancel">Cancel</button></div>`):"")+
+ `<div class="card"><table><tr><th>User</th><th>Kyro</th><th>USDT</th><th>💎</th><th></th></tr>${US.map(u=>`<tr><td>${esc(u.first_name)} <span class="mu">@${esc(u.username||"")} ${u.tg_id}</span>${u.is_banned?` <b style="color:#f87171">BANNED</b>`:""}</td><td>${u.kyro_balance}</td><td>${u.usdt_balance}</td><td>${u.diamond_balance}</td><td><button class="g" data-a="uadj" data-v="${u.tg_id}">Adjust / Deduct</button> <button class="g" data-a="uban" data-v="${u.tg_id}">${u.is_banned?"Unban":"Ban"}</button></td></tr>`).join("")}</table></div>`,
+tasks:()=>`<div class="card"><div class="row">${O("Type","t_type",["channel","sponsor","ad"],ED.type)}${F("Name","t_name",ED.name)}${F("Network","t_net",ED.net)}${F("URL / @handle","t_url",ED.url)}${F("Chat ID (numeric or @name, for join check)","t_chat",ED.chat_id)}</div>
+<div class="row">${O("Verify","t_verify",["api","timer","manual"],ED.verify)}${F("Views","t_views",ED.views,"number")}${O("Reward","t_rwd",["kyro","diamond","usdt"],ED.rwd)}${F("Amount","t_amt",ED.amt,"number")}</div><button data-a="saveT">${ED.id?"Update":"Add"} task</button></div>`+
+ `<div class="card"><table>${D.tasks.map(k=>`<tr><td>${esc(k.name)}<div class="mu">${k.type} · ${esc(k.url||"")} · ${k.verify}</div></td><td>${k.views}× ${k.amt} ${k.rwd}</td><td>${k.active?"active":"paused"}</td><td><button class="g" data-a="editT" data-v="${k.id}">Edit</button> <button class="g" data-a="togT" data-v="${k.id}">${k.active?"Pause":"Activate"}</button> <button class="g" data-a="delT" data-v="${k.id}">Delete</button></td></tr>`).join("")}</table></div>`,
+wd:()=>D.methods.map(m=>`<div class="card"><b>${esc(m.name)}</b><div class="row">${F("min_withdraw","m_"+m.id+"_min",m.min,"number")}${F("max_withdraw","m_"+m.id+"_max",m.max,"number")}${F("Icon URL (https / data:image)","m_"+m.id+"_ic",m.icon_url)}${O("Active","m_"+m.id+"_on",["true","false"],String(m.active))}<button data-a="saveM" data-v="${esc(m.id)}">Save</button></div></div>`).join("")+
+ `<div class="card"><b>Queue</b><table>${D.withdrawals.map(w=>`<tr><td>#${w.id} ${w.tg_id}</td><td>${w.amount} USDT · ${esc(w.method_id)}<div class="mu">${esc(w.address)}</div></td><td>${w.status==="pending"?`<input id="n${w.id}" placeholder="Admin note"> <button class="k" data-a="dec" data-v="${w.id}" data-s="approved">Approve</button> <button data-a="dec" data-v="${w.id}" data-s="rejected">Reject + refund</button>`:`${w.status}<div class="mu">${esc(w.admin_note)}</div>`}</td></tr>`).join("")}</table></div>`,
+ov:()=>`<div class="card"><b>Users / Rank / Referrals</b><table><tr><th>#</th><th>User</th><th>Kyro</th><th>USDT</th><th>Referrals</th></tr>${D.users.map((u,i)=>`<tr><td>${i+1}</td><td>${esc(u.first_name)} <span class="mu">${u.tg_id}</span></td><td>${u.kyro_balance}</td><td>${u.usdt_balance}</td><td>${D.users.filter(x=>x.referrer_tg_id===u.tg_id).length}</td></tr>`).join("")}</table></div>
+<div class="card"><b>admin_logs</b><table>${D.logs.map(l=>`<tr><td>${esc(new Date(l.created_at).toLocaleString())}</td><td>${esc(l.action)}</td><td class="mu">${esc(JSON.stringify(l.detail))}</td></tr>`).join("")}</table></div>`};
+function draw(){$("app").innerHTML=(D?`<div class="row sp" style="margin-bottom:10px"><b>Kyro Admin</b> <span class="mu">${RT==="SUBSCRIBED"?"● live":"○ polling"}</span><div class="row">${[["set","Settings"],["theme","Theme"],["ads","Ads"],["adstats","Ad Views"],["users","Users"],["tasks","Tasks"],["wd","Withdraw"],["ov","Overview"]].map(([k,l])=>`<button class="g tab ${k===tab?"on":""}" data-a="tab" data-v="${k}">${l}</button>`).join("")}<button class="g" data-a="out">Sign out</button></div></div>${msg?`<div class="mu" style="margin-bottom:8px">${esc(msg)}</div>`:""}${V[tab]()}`:
+ `<div class="card" style="max-width:360px;margin:15vh auto"><b>Kyro Admin</b><div class="mu" style="margin:6px 0">${esc(msg)}</div>${F("Email","em","")}${F("Password","pw","","password")}${F("TOTP code","code","")}<button style="margin-top:8px;width:100%" data-a="login">Sign in</button></div>`)}
+const TC=()=>{const c=D.settings.theme_colors||{};return{pr:c.pr||"#ef4444",or:c.or||"#f97316",bg:c.bg||"#080d14",card:c.card||"#101824",tx:c.tx||"#eef2f7",btn:c.btn||"#ef4444"}};
+const lum=h=>{const[a,b,c]=[1,3,5].map(i=>{const x=parseInt(h.slice(i,i+2),16)/255;return x<=.03928?x/12.92:((x+.055)/1.055)**2.4});return .2126*a+.7152*b+.0722*c};
+const cr=(a,b)=>{const[x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return(x+.05)/(y+.05)};
+function pv(){const c={};["pr","or","bg","card","tx","btn"].forEach(k=>c[k]=v("c_"+k));
+ const rows=[["Text on background",c.tx,c.bg,4.5],["Text on card",c.tx,c.card,4.5],["Button label (white) on button","#ffffff",c.btn,4.5],["Primary on background (large/accent)",c.pr,c.bg,3]];
+ $("chk").innerHTML=rows.map(([l,a,b,m])=>{const r=cr(a,b);return `${r>=m?"✅":"⚠️"} ${l}: ${r.toFixed(2)}:1 (min ${m})`}).join("<br>");
+ $("pvw").style.background=c.bg;$("pvw").innerHTML=`<div style="background:${c.card};color:${c.tx};border-radius:14px;padding:14px;border:1px solid ${c.pr}55"><div style="opacity:.7;font-size:12px">Kyro</div><div style="font-size:22px;font-weight:700;color:${c.or}">12,500</div><div style="height:8px;border-radius:9px;background:linear-gradient(90deg,${c.pr},${c.or});margin:10px 0"></div><span style="display:inline-block;background:${c.btn};color:#fff;border-radius:10px;padding:9px 14px;font-weight:600">Collect</span></div>`}
+document.addEventListener("input",e=>{if(e.target.dataset&&e.target.dataset.pv!==undefined)pv()});
+/* Realtime: postgres_changes on users/tasks/withdrawals/app_settings/ad_views (admin RLS policies need admin_roles + aal2). Auto-reconnect + polling fallback. */
+let CH=null,PL=null,DBN=null,RT="";const AUTO=["users","wd","ov","adstats"];
+const editing=()=>SEL||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||"");
+async function refresh(){const r=await call("adm_get");if(r.error)return;D=r;
+ if(tab==="users"){const u=await call("adm_users",{q:UQ});US=u.users||US}if(tab==="adstats"){const a=await call("adm_ad_stats");ST=a.stats||ST}
+ if(AUTO.includes(tab)&&!editing())draw()} // form tabs are never redrawn under your hands
+function startPoll(){if(!PL)PL=setInterval(refresh,15000)}function stopPoll(){clearInterval(PL);PL=null}
+function stopLive(){stopPoll();if(CH){sb.removeChannel(CH);CH=null}RT=""}
+function live(){if(CH)sb.removeChannel(CH);let c=sb.channel("adm-live");
+ ["users","tasks","withdrawals","app_settings","ad_views"].forEach(t=>{c=c.on("postgres_changes",{event:"*",schema:"public",table:t},()=>{clearTimeout(DBN);DBN=setTimeout(refresh,400)})});
+ CH=c;c.subscribe(st=>{RT=st;if(st==="SUBSCRIBED")stopPoll();else if(["CHANNEL_ERROR","TIMED_OUT","CLOSED"].includes(st)){startPoll();setTimeout(()=>{if(D&&CH===c)live()},5000)}if(D&&!editing())draw()})}
+sb.auth.onAuthStateChange((ev,ses)=>{if(ses)sb.realtime.setAuth(ses.access_token)});
+setInterval(()=>{if(D&&RT==="SUBSCRIBED")refresh()},60000); // safety net
+const pva=()=>{if(!SEL||SEL.m!=="adj"||!$("adprev"))return;const c=v("ad_cur"),b=+SEL.u[c+"_balance"],a=+v("ad_amt")||0;$("adprev").textContent=`Balance: ${b} → ${(b+a).toFixed(4).replace(/\.?0+$/,"")} ${c}${b+a<0?"  ⚠ would go negative (server will reject)":""}`};
+document.addEventListener("input",e=>{if(e.target.id==="ad_amt"||e.target.id==="ad_cur")pva()});
+const T=id=>D.tasks.find(x=>x.id==id),H={
+ tab:e=>{tab=e.dataset.v;draw();if(tab==="users"&&!US.length)H.usearch();if(tab==="adstats")H.astats()},
+ usearch:async()=>{UQ=$("uq")?v("uq"):UQ;const r=await call("adm_users",{q:UQ});US=r.users||[];if(r.error)msg=ERRS[r.error]||r.error;draw()},
+ astats:async()=>{const r=await call("adm_ad_stats");ST=r.stats||null;draw()},
+ ntog:async e=>{const n=e.dataset.v,on=!D.settings.ad_networks[n].on;await run("adm_ad_toggle",{network:n,on});await H.astats()},
+ uadj:e=>{SEL={u:US.find(x=>x.tg_id==e.dataset.v),m:"adj",ref:crypto.randomUUID()};draw();pva()},uban:e=>{SEL={u:US.find(x=>x.tg_id==e.dataset.v),m:"ban"};draw()},ucancel:()=>{SEL=null;draw()},
+ adjgo:async()=>{const r=await call("adm_adjust",{tg_id:SEL.u.tg_id,currency:v("ad_cur"),amount:+v("ad_amt"),reason:v("ad_reason").trim(),ref:SEL.ref});msg=r.error?ERRS[r.error]||r.error:"Done. New balance: "+r.balance;if(!r.error)SEL=null;await H.usearch()}, // same ref on double-click = replay, never a double deduction
+ bango:async()=>{const r=await call("adm_ban",{tg_id:SEL.u.tg_id,ban:!SEL.u.is_banned,reason:v("bn_reason").trim()});msg=r.error?ERRS[r.error]||r.error:"Done";SEL=null;await H.usearch()},
+ saveTh:()=>run("adm_settings",{patch:{theme:v("th_p"),theme_colors:{pr:v("c_pr"),or:v("c_or"),bg:v("c_bg"),card:v("c_card"),tx:v("c_tx"),btn:v("c_btn")}}}),
+ saveAds:()=>{const g=(n,k)=>v(`n_${n}_${k}`),o={};for(const n of NETS)o[n]={on:g(n,"on")==="on",reward:+g(n,"reward"),cooldown:+g(n,"cooldown"),daily_cap:+g(n,"daily_cap"),mode:g(n,"mode")};
+  o.adsgram.block_id=g("adsgram","block_id").trim();o.monetag.zone_id=g("monetag","zone_id").trim();o.monetag.format=g("monetag","format");o.richads.pub_id=g("richads","pub_id").trim();o.richads.widget_id=g("richads","widget_id").trim();
+  run("adm_settings",{patch:{ads:{primary:v("a_p"),fallback:v("a_f")},ad_networks:o}})},
+ login,out:async()=>{stopLive();await sb.auth.signOut();D=null;msg="";draw()},
+ saveS:()=>run("adm_settings",{patch:{req_ads:+v("s_req_ads"),cycle_sec:+v("s_cycle_sec"),kyro_rate:+v("s_kyro_rate"),usdt_rate:+v("s_usdt_rate"),energy_drain:+v("s_energy_drain"),refill_cur:v("s_refill_cur"),refill_amt:+v("s_refill_amt"),dia_per_invite:+v("s_dia_per_invite")}}),
+ saveT:async()=>{const row={type:v("t_type"),name:v("t_name").trim(),net:v("t_net"),url:v("t_url").trim()||null,chat_id:v("t_chat").trim()||null,verify:v("t_verify"),views:+v("t_views"),rwd:v("t_rwd"),amt:+v("t_amt"),active:ED.active??true};if(ED.id)row.id=ED.id;ED={...NEWT};await run("adm_task",{row})},
+ editT:e=>{ED={...T(e.dataset.v)};draw()},togT:e=>run("adm_task",{row:{...T(e.dataset.v),active:!T(e.dataset.v).active}}),delT:e=>run("adm_task_del",{id:+e.dataset.v}),
+ saveM:e=>{const i=e.dataset.v,m=D.methods.find(x=>x.id===i);run("adm_method",{row:{id:i,name:m.name,min:+v(`m_${i}_min`),max:+v(`m_${i}_max`),icon_url:v(`m_${i}_ic`).trim()||null,active:v(`m_${i}_on`)==="true"}})},
+ dec:e=>run("adm_decide",{id:+e.dataset.v,status:e.dataset.s,note:$("n"+e.dataset.v).value})};
+document.addEventListener("click",e=>{const el=e.target.closest("[data-a]");if(el&&H[el.dataset.a])H[el.dataset.a](el)});
+sb.auth.getSession().then(({data})=>data.session?load():draw());
+const d0=draw;draw=function(){d0();if(D&&tab==="theme")pv()}; // refresh preview after each render
+</script></body></html>
