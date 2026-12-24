@@ -22,7 +22,7 @@ git push -u origin main               # add --force-with-lease only if you inten
 
 ## 2. Supabase
 1. SQL Editor → paste all of `schema.sql` → Run. It is **idempotent** (safe to re-run; no 42P07 / 42723). If an old broken install keeps failing, reset first: `drop schema public cascade; create schema public; grant usage on schema public to anon,authenticated,service_role;` (this deletes data), then run `schema.sql`.
-2. Authentication → Users → create your admin (email + password) and enroll TOTP (Authentication > MFA).
+2. Authentication → Users → create your admin (email + password). Sign-in is email + password only: use a long unique password and turn OFF public sign-ups (Authentication > Providers > Email).
 3. `insert into admin_roles(user_id) select id from auth.users where email='you@example.com';`
 4. Admin → Withdraw: add methods (or SQL: `insert into withdraw_methods(id,name,min,max) values('usdt','USDT (TRC20/TON)',5,500);`).
 
@@ -37,7 +37,7 @@ supabase secrets set BOT_TOKEN=<BotFather token> \
 supabase functions deploy kyro --no-verify-jwt
 ```
 Required secrets: `BOT_TOKEN`, `APP_JWT_SECRET`, `APP_ORIGIN`, `ADMIN_ORIGIN`, `AD_POSTBACK_SECRET`. `service_role` is injected server-side; **never** put it in `env.js`.
-Admin endpoints (all need an admin JWT with `aal2`): `POST /admin/points/adjust`, `POST /admin/users/ban`, `POST /admin/users`, `GET|POST /admin/ads/stats`, `POST /admin/ads/toggle` (the admin UI uses the equivalent `{"a":"adm_…"}` JSON body).
+Admin endpoints (all need a signed-in admin: valid token + `admin_roles` row): `POST /admin/points/adjust`, `POST /admin/users/ban`, `POST /admin/users`, `GET|POST /admin/ads/stats`, `POST /admin/ads/toggle` (the admin UI uses the equivalent `{"a":"adm_…"}` JSON body).
 
 ## 4. env.js (public values only)
 `miniapp/env.js`: `URL`, `ANON`, `API` (`https://<ref>.supabase.co/functions/v1/kyro`), `BOT`, `APP`. `admin/env.js`: `URL`, `ANON`, `API`. Commit them after editing.
@@ -50,7 +50,7 @@ Admin endpoints (all need an admin JWT with `aal2`): `POST /admin/points/adjust`
 Each folder's `vercel.json` already sets security headers (CSP, nosniff; admin: no-store, noindex, frame-ancestors none).
 
 ## 6. Protect admin (Cloudflare Access + IP guidance)
-Proxy `admin` through Cloudflare (orange cloud, SSL Full), then Zero Trust → Access → Self-hosted app `admin.example.com` → Allow only your email/IP. The API is additionally gated by Supabase JWT + `admin_roles` + TOTP `aal2`.
+Proxy `admin` through Cloudflare (orange cloud, SSL Full), then Zero Trust → Access → Self-hosted app `admin.example.com` → Allow only your email/IP. The API is additionally gated by Supabase JWT + `admin_roles`.
 
 ## 7. Ads
 Admin → Ads: IDs, reward, cooldown, daily cap, `s2s` or `timed` per network. S2S postback URL for each network dashboard:
@@ -66,3 +66,4 @@ Open the Mini App URL with `?debug=1` (or `localStorage.kyro_debug="1"`) to see 
 | `HTTP 401 non-JSON` | deploy with `--no-verify-jwt` |
 | `E_AUTH` / `read failed … JWT` | `APP_JWT_SECRET` must be the project JWT secret; `BOT_TOKEN` must belong to the bot that opens the app |
 | "Please open this app from Telegram" | you opened the URL in a normal browser (no `initData`) |
+| `E_GENERIC` / "Server error" on admin | `supabase secrets set ADMIN_DEBUG=1`, redeploy, sign in again: the real database/auth message is shown after "—". **Unset it afterwards** (`supabase secrets unset ADMIN_DEBUG`). If it says `Invalid API key` / permission denied for the service client, create a Secret key (Settings > API Keys) and `supabase secrets set SB_SECRET_KEY=sb_secret_...` |

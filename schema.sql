@@ -48,7 +48,7 @@ create policy r_ut on user_tasks for select to authenticated using(tg_id=(auth.j
 drop policy if exists r_w on withdrawals;
 create policy r_w on withdrawals for select to authenticated using(tg_id=(auth.jwt()->>'tg_id')::bigint);
 create or replace function is_admin() returns bool language sql stable security definer set search_path=public,pg_temp as $$
- select coalesce(auth.jwt()->>'aal','')='aal2' and exists(select 1 from admin_roles where user_id=auth.uid()) $$;
+ select exists(select 1 from admin_roles where user_id=auth.uid()) $$;
 drop policy if exists a_users on users;create policy a_users on users for select to authenticated using(is_admin());
 drop policy if exists a_wd on withdrawals;create policy a_wd on withdrawals for select to authenticated using(is_admin());
 drop policy if exists a_adv on ad_views;create policy a_adv on ad_views for select to authenticated using(is_admin());

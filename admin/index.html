@@ -9,24 +9,39 @@ table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:5px;borde
 <body><div id="app"></div><script src="/env.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 /* Standalone admin site: deploy on its OWN origin (set ADMIN_ORIGIN in the Edge Function), behind an IP allowlist / Cloudflare Access.
-   No passwords or service_role keys here: Supabase Auth (email+password + TOTP) -> access token -> Edge Function checks admin_roles + aal2. */
+   No passwords or service_role keys here: Supabase Auth (email + password) -> access token -> Edge Function checks an admin_roles row. */
 const E=window.KYRO_ENV;
 const BAD=!window.supabase||!E.URL||!E.ANON||/YOUR_/.test(E.URL+E.ANON);
 if(BAD){document.getElementById("app").innerHTML='<div class="card" style="max-width:420px;margin:15vh auto"><b>Configuration error</b><div class="mu">Edit admin/env.js (URL, ANON, API) or check that supabase-js loaded.</div></div>';throw new Error("admin env")}
 const API=String(E.API||E.URL+"/functions/v1/kyro").trim().replace(/\/+$/,"");
 const sb=supabase.createClient(E.URL,E.ANON),$=id=>document.getElementById(id),v=id=>$(id).value;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const ERRS={E_AUTH:"Not authorised (admin role + TOTP 2FA required)",E_LINK:"Invalid URL: use https://, t.me/ or @handle",E_STATE:"Already processed",E_NET:"Network/CORS error: set the ADMIN_ORIGIN secret to "+location.origin+" and check API in env.js",E_LIMIT:"Check amount and reason (min 3 chars)",E_BALANCE:"Balance would go negative",E_GENERIC:"Server error"};
+const ERRS={E_BANNED:"This admin account is disabled",E_AUTH:"Not authorised - sign in again",E_LINK:"Invalid URL: use https://, t.me/ or @handle",E_STATE:"Already processed",E_ROLE:"Signed in, but this account has no row in admin_roles",E_HTTP:"API returned a non-JSON response (check API URL / function deployment)",E_NET:"Network/CORS error: set the ADMIN_ORIGIN secret to "+location.origin+" and check API in env.js",E_LIMIT:"Check amount and reason (min 3 chars)",E_BALANCE:"Balance would go negative",E_GENERIC:"Server error"};
 const NEWT={type:"channel",rwd:"kyro",verify:"api",views:1,amt:0,active:true};
-let D=null,tab="set",ED={...NEWT},msg="",US=[],UQ="",SEL=null,ST=null;
-async function call(a,b={}){const{data:{session}}=await sb.auth.getSession();if(!session)return{error:"E_AUTH"};
- try{return await(await fetch(API,{method:"POST",headers:{"Content-Type":"application/json",apikey:E.ANON,Authorization:"Bearer "+session.access_token},body:JSON.stringify({a,...b})})).json()}catch{return{error:"E_NET"}}}
-async function load(){const r=await call("adm_get");if(r.error){msg=ERRS[r.error]||r.error;D=null}else D=r;draw();if(D&&!CH)live()}
-async function run(a,b){const r=await call(a,b);msg=r.error?ERRS[r.error]||r.error:"Saved";await load()}
-async function login(){const{error}=await sb.auth.signInWithPassword({email:v("em"),password:v("pw")});if(error){msg=error.message;return draw()}
- const f=(await sb.auth.mfa.listFactors()).data?.totp?.[0];if(!f){msg="Enroll a TOTP factor first (sb.auth.mfa.enroll). 2FA is mandatory.";return draw()}
- const c=await sb.auth.mfa.challenge({factorId:f.id}),x=await sb.auth.mfa.verify({factorId:f.id,challengeId:c.data.id,code:v("code")});
- if(x.error){msg=x.error.message;return draw()}load()}
+let EM="",ME_EMAIL="",D=null,tab="set",ED={...NEWT},msg="",US=[],UQ="",SEL=null,ST=null;
+/* Defensive data layer: the UI never crashes on null/partial server data (missing settings row, missing columns, failed queries). */
+const DEFS={req_ads:5,cycle_sec:14400,kyro_rate:500,usdt_rate:0.02,energy_drain:20,refill_cur:"kyro",refill_amt:200,dia_per_invite:2,theme:"coral",theme_colors:{pr:"#ef4444",or:"#f97316",bg:"#080d14",card:"#101824",tx:"#eef2f7",btn:"#ef4444"},ads:{primary:"monetag",fallback:"adsgram"},
+ ad_networks:{adsgram:{on:true,reward:0,cooldown:30,daily_cap:50,mode:"s2s",block_id:""},monetag:{on:true,reward:0,cooldown:30,daily_cap:50,mode:"s2s",zone_id:"",format:"rewarded_interstitial"},richads:{on:false,reward:0,cooldown:30,daily_cap:50,mode:"timed",pub_id:"",widget_id:""}}};
+function normD(d){d=d??{};const s=d.settings??{},arr=x=>Array.isArray(x)?x:[],nn=s.ad_networks??{};
+ return{...d,warn:d.settings?"":"No app_settings row (id=1) was returned. Run in the SQL editor: insert into app_settings(id) values(1) on conflict do nothing;  (then re-run schema.sql if the table is missing)",
+ settings:{...DEFS,...s,theme_colors:{...DEFS.theme_colors,...(s.theme_colors??{})},ads:{...DEFS.ads,...(s.ads??{})},
+  ad_networks:{adsgram:{...DEFS.ad_networks.adsgram,...(nn.adsgram??{})},monetag:{...DEFS.ad_networks.monetag,...(nn.monetag??{})},richads:{...DEFS.ad_networks.richads,...(nn.richads??{})}}},
+ methods:arr(d.methods),tasks:arr(d.tasks),withdrawals:arr(d.withdrawals),users:arr(d.users),logs:arr(d.logs)}}
+function fatal(e){const el=document.getElementById("app");if(el&&!el.innerHTML.trim())el.innerHTML=`<div class="card" style="max-width:520px;margin:12vh auto"><b>Admin UI error</b><div class="mu" style="margin:8px 0;word-break:break-word">${esc(e&&e.message||e)}</div><button onclick="location.reload()">Reload</button></div>`}
+window.addEventListener("error",e=>fatal(e.error||e.message));window.addEventListener("unhandledrejection",e=>fatal(e.reason));
+async function call(a,b={}){const{data:{session}}=await sb.auth.getSession(); // always the freshest access token
+ if(!session)return{error:"E_AUTH",status:0};
+ let r;try{r=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json",apikey:E.ANON,Authorization:"Bearer "+session.access_token},body:JSON.stringify({a,...b})})}catch{return{error:"E_NET",status:0}}
+ let d;try{d=await r.json()}catch{return{error:"E_HTTP",status:r.status}}return{...d,status:r.status}}
+const em=r=>(ERRS[r.error]||r.error)+" ["+r.error+(r.status?" · HTTP "+r.status:"")+"]"+(r.detail?" — "+r.detail:"");
+async function load(){try{ME_EMAIL=(await sb.auth.getUser()).data?.user?.email||ME_EMAIL}catch{}
+ const r=await call("adm_get");if(r.error){msg=em(r);D=null}else D=normD(r);draw();if(D&&!CH)live()}
+async function run(a,b){const r=await call(a,b);msg=r.error?em(r):"Saved";await load()}
+async function login(){
+ EM=v("em").trim();const si=await sb.auth.signInWithPassword({email:EM,password:v("pw")}); // email + password only
+ if(si.error){msg=si.error.status===400?"Wrong email or password":si.error.message;return draw()}
+ const{data:{session}}=await sb.auth.getSession();if(!session){msg="Sign-in failed: no session was created";return draw()}
+ await load()}
 const F=(l,id,val,ty="text")=>`<label>${l}<input id="${id}" type="${ty}" value="${esc(val)}"></label>`;
 const O=(l,id,a,val)=>`<label>${l}<select id="${id}">${a.map(o=>`<option ${o===val?"selected":""}>${o}</option>`).join("")}</select></label>`;
 const NETS=["monetag","adsgram","richads"];
@@ -45,6 +60,7 @@ adstats:()=>{const N=D.settings.ad_networks||{},S=ST||{total:0,today:0,by_networ
  <div class="card"><table><tr><th>Network</th><th>Total</th><th>Today</th><th>Timed (unverified)</th><th>Status</th></tr>${(S.by_network||[]).map(r=>`<tr><td>${r.network}</td><td>${r.total}</td><td>${r.today}</td><td>${r.timed}</td><td><button class="${N[r.network]?.on?"k":"g"}" data-a="ntog" data-v="${r.network}">${N[r.network]?.on?"ON · disable":"OFF · enable"}</button></td></tr>`).join("")}</table></div>`},
 users:()=>`<div class="card"><div class="row"><label>Search (name, @username or Telegram ID)<input id="uq" value="${esc(UQ)}"></label><button data-a="usearch">Search</button></div></div>`+(SEL?(SEL.m==="adj"?`<div class="card" style="border-color:var(--or)"><b>Adjust / Deduct points: ${esc(SEL.u.first_name)} (${SEL.u.tg_id})</b><div class="row">${O("Currency","ad_cur",["kyro","usdt","diamond"],"kyro")}${F("Amount (negative = deduct)","ad_amt","","number")}${F("Reason (required)","ad_reason","")}</div><div id="adprev" class="mu" style="margin:8px 0"></div><button data-a="adjgo">Apply</button> <button class="g" data-a="ucancel">Cancel</button></div>`:`<div class="card" style="border-color:var(--pr)"><b>${SEL.u.is_banned?"Unban":"Ban"} ${esc(SEL.u.first_name)} (${SEL.u.tg_id})</b><div class="row">${F("Reason shown to the user","bn_reason",SEL.u.ban_reason||"")}</div><button data-a="bango">${SEL.u.is_banned?"Unban":"Ban"} user</button> <button class="g" data-a="ucancel">Cancel</button></div>`):"")+
  `<div class="card"><table><tr><th>User</th><th>Kyro</th><th>USDT</th><th>💎</th><th></th></tr>${US.map(u=>`<tr><td>${esc(u.first_name)} <span class="mu">@${esc(u.username||"")} ${u.tg_id}</span>${u.is_banned?` <b style="color:#f87171">BANNED</b>`:""}</td><td>${u.kyro_balance}</td><td>${u.usdt_balance}</td><td>${u.diamond_balance}</td><td><button class="g" data-a="uadj" data-v="${u.tg_id}">Adjust / Deduct</button> <button class="g" data-a="uban" data-v="${u.tg_id}">${u.is_banned?"Unban":"Ban"}</button></td></tr>`).join("")}</table></div>`,
+pw:()=>`<div class="card"><b>Change password</b><div class="mu" style="margin:6px 0">Signed in as ${esc(ME_EMAIL)}. Use at least 10 characters. Other sessions are signed out after the change.</div>${F("Current password","pw_cur","","password")}${F("New password (min 10 characters)","pw_new","","password")}${F("Confirm new password","pw_new2","","password")}<button style="margin-top:8px" data-a="chgpw">Update password</button></div>`,
 tasks:()=>`<div class="card"><div class="row">${O("Type","t_type",["channel","sponsor","ad"],ED.type)}${F("Name","t_name",ED.name)}${F("Network","t_net",ED.net)}${F("URL / @handle","t_url",ED.url)}${F("Chat ID (numeric or @name, for join check)","t_chat",ED.chat_id)}</div>
 <div class="row">${O("Verify","t_verify",["api","timer","manual"],ED.verify)}${F("Views","t_views",ED.views,"number")}${O("Reward","t_rwd",["kyro","diamond","usdt"],ED.rwd)}${F("Amount","t_amt",ED.amt,"number")}</div><button data-a="saveT">${ED.id?"Update":"Add"} task</button></div>`+
  `<div class="card"><table>${D.tasks.map(k=>`<tr><td>${esc(k.name)}<div class="mu">${k.type} · ${esc(k.url||"")} · ${k.verify}</div></td><td>${k.views}× ${k.amt} ${k.rwd}</td><td>${k.active?"active":"paused"}</td><td><button class="g" data-a="editT" data-v="${k.id}">Edit</button> <button class="g" data-a="togT" data-v="${k.id}">${k.active?"Pause":"Activate"}</button> <button class="g" data-a="delT" data-v="${k.id}">Delete</button></td></tr>`).join("")}</table></div>`,
@@ -52,8 +68,10 @@ wd:()=>D.methods.map(m=>`<div class="card"><b>${esc(m.name)}</b><div class="row"
  `<div class="card"><b>Queue</b><table>${D.withdrawals.map(w=>`<tr><td>#${w.id} ${w.tg_id}</td><td>${w.amount} USDT · ${esc(w.method_id)}<div class="mu">${esc(w.address)}</div></td><td>${w.status==="pending"?`<input id="n${w.id}" placeholder="Admin note"> <button class="k" data-a="dec" data-v="${w.id}" data-s="approved">Approve</button> <button data-a="dec" data-v="${w.id}" data-s="rejected">Reject + refund</button>`:`${w.status}<div class="mu">${esc(w.admin_note)}</div>`}</td></tr>`).join("")}</table></div>`,
 ov:()=>`<div class="card"><b>Users / Rank / Referrals</b><table><tr><th>#</th><th>User</th><th>Kyro</th><th>USDT</th><th>Referrals</th></tr>${D.users.map((u,i)=>`<tr><td>${i+1}</td><td>${esc(u.first_name)} <span class="mu">${u.tg_id}</span></td><td>${u.kyro_balance}</td><td>${u.usdt_balance}</td><td>${D.users.filter(x=>x.referrer_tg_id===u.tg_id).length}</td></tr>`).join("")}</table></div>
 <div class="card"><b>admin_logs</b><table>${D.logs.map(l=>`<tr><td>${esc(new Date(l.created_at).toLocaleString())}</td><td>${esc(l.action)}</td><td class="mu">${esc(JSON.stringify(l.detail))}</td></tr>`).join("")}</table></div>`};
-function draw(){$("app").innerHTML=(D?`<div class="row sp" style="margin-bottom:10px"><b>Kyro Admin</b> <span class="mu">${RT==="SUBSCRIBED"?"● live":"○ polling"}</span><div class="row">${[["set","Settings"],["theme","Theme"],["ads","Ads"],["adstats","Ad Views"],["users","Users"],["tasks","Tasks"],["wd","Withdraw"],["ov","Overview"]].map(([k,l])=>`<button class="g tab ${k===tab?"on":""}" data-a="tab" data-v="${k}">${l}</button>`).join("")}<button class="g" data-a="out">Sign out</button></div></div>${msg?`<div class="mu" style="margin-bottom:8px">${esc(msg)}</div>`:""}${V[tab]()}`:
- `<div class="card" style="max-width:360px;margin:15vh auto"><b>Kyro Admin</b><div class="mu" style="margin:6px 0">${esc(msg)}</div>${F("Email","em","")}${F("Password","pw","","password")}${F("TOTP code","code","")}<button style="margin-top:8px;width:100%" data-a="login">Sign in</button></div>`)}
+function draw(){try{drawInner()}catch(e){console.error(e);$("app").innerHTML=`<div class="card" style="max-width:520px;margin:12vh auto"><b>Display error</b><div class="mu" style="margin:8px 0;word-break:break-word">${esc(e&&e.message||e)}</div><button data-a="out">Sign out</button> <button class="g" onclick="location.reload()">Reload</button></div>`}}
+function drawInner(){try{draw_()}catch(e){console.error(e);const el=$("app");el.innerHTML=`<div class="card" style="max-width:520px;margin:12vh auto"><b>Admin UI error</b><div class="mu" style="margin:8px 0;word-break:break-word">${esc(e&&e.message||e)}</div><button onclick="location.reload()">Reload</button></div>`}}
+function draw_(){$("app").innerHTML=(D?`<div class="row sp" style="margin-bottom:10px"><b>Kyro Admin</b> <span class="mu">${RT==="SUBSCRIBED"?"● live":"○ polling"}</span><div class="row">${[["set","Settings"],["theme","Theme"],["ads","Ads"],["adstats","Ad Views"],["users","Users"],["tasks","Tasks"],["wd","Withdraw"],["ov","Overview"],["pw","Password"]].map(([k,l])=>`<button class="g tab ${k===tab?"on":""}" data-a="tab" data-v="${k}">${l}</button>`).join("")}<button class="g" data-a="out">Sign out</button></div></div>${msg?`<div class="mu" style="margin-bottom:8px">${esc(msg)}</div>`:""}${D.warn?`<div class="card" style="border-color:var(--pr)">⚠ ${esc(D.warn)}</div>`:""}${V[tab]()}`:
+ `<div class="card" style="max-width:360px;margin:15vh auto"><b>Kyro Admin</b><div class="mu" style="margin:6px 0">${esc(msg)}</div>${F("Email","em",EM)}${F("Password","pw","","password")}<button style="margin-top:8px;width:100%" data-a="login">Sign in</button><button class="g" style="margin-top:6px;width:100%" data-a="out">Clear session</button></div>`)}
 const TC=()=>{const c=D.settings.theme_colors||{};return{pr:c.pr||"#ef4444",or:c.or||"#f97316",bg:c.bg||"#080d14",card:c.card||"#101824",tx:c.tx||"#eef2f7",btn:c.btn||"#ef4444"}};
 const lum=h=>{const[a,b,c]=[1,3,5].map(i=>{const x=parseInt(h.slice(i,i+2),16)/255;return x<=.03928?x/12.92:((x+.055)/1.055)**2.4});return .2126*a+.7152*b+.0722*c};
 const cr=(a,b)=>{const[x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return(x+.05)/(y+.05)};
@@ -62,10 +80,10 @@ function pv(){const c={};["pr","or","bg","card","tx","btn"].forEach(k=>c[k]=v("c
  $("chk").innerHTML=rows.map(([l,a,b,m])=>{const r=cr(a,b);return `${r>=m?"✅":"⚠️"} ${l}: ${r.toFixed(2)}:1 (min ${m})`}).join("<br>");
  $("pvw").style.background=c.bg;$("pvw").innerHTML=`<div style="background:${c.card};color:${c.tx};border-radius:14px;padding:14px;border:1px solid ${c.pr}55"><div style="opacity:.7;font-size:12px">Kyro</div><div style="font-size:22px;font-weight:700;color:${c.or}">12,500</div><div style="height:8px;border-radius:9px;background:linear-gradient(90deg,${c.pr},${c.or});margin:10px 0"></div><span style="display:inline-block;background:${c.btn};color:#fff;border-radius:10px;padding:9px 14px;font-weight:600">Collect</span></div>`}
 document.addEventListener("input",e=>{if(e.target.dataset&&e.target.dataset.pv!==undefined)pv()});
-/* Realtime: postgres_changes on users/tasks/withdrawals/app_settings/ad_views (admin RLS policies need admin_roles + aal2). Auto-reconnect + polling fallback. */
+/* Realtime: postgres_changes on users/tasks/withdrawals/app_settings/ad_views (admin read policies need an admin_roles row). Auto-reconnect + polling fallback. */
 let CH=null,PL=null,DBN=null,RT="";const AUTO=["users","wd","ov","adstats"];
 const editing=()=>SEL||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||"");
-async function refresh(){const r=await call("adm_get");if(r.error)return;D=r;
+async function refresh(){const r=await call("adm_get");if(r.error)return;D=normD(r);
  if(tab==="users"){const u=await call("adm_users",{q:UQ});US=u.users||US}if(tab==="adstats"){const a=await call("adm_ad_stats");ST=a.stats||ST}
  if(AUTO.includes(tab)&&!editing())draw()} // form tabs are never redrawn under your hands
 function startPoll(){if(!PL)PL=setInterval(refresh,15000)}function stopPoll(){clearInterval(PL);PL=null}
@@ -79,12 +97,24 @@ const pva=()=>{if(!SEL||SEL.m!=="adj"||!$("adprev"))return;const c=v("ad_cur"),b
 document.addEventListener("input",e=>{if(e.target.id==="ad_amt"||e.target.id==="ad_cur")pva()});
 const T=id=>D.tasks.find(x=>x.id==id),H={
  tab:e=>{tab=e.dataset.v;draw();if(tab==="users"&&!US.length)H.usearch();if(tab==="adstats")H.astats()},
- usearch:async()=>{UQ=$("uq")?v("uq"):UQ;const r=await call("adm_users",{q:UQ});US=r.users||[];if(r.error)msg=ERRS[r.error]||r.error;draw()},
+ chgpw:async()=>{const cur=v("pw_cur"),n1=v("pw_new"),n2=v("pw_new2");
+  if(!cur){msg="Enter your current password";return draw()}
+  if(n1.length<10){msg="New password must be at least 10 characters";return draw()}
+  if(n1!==n2){msg="New password and confirmation do not match";return draw()}
+  if(n1===cur){msg="New password must be different from the current one";return draw()}
+  const u=(await sb.auth.getUser()).data?.user;if(!u?.email){msg="Session expired - sign in again";return draw()}
+  const re=await sb.auth.signInWithPassword({email:u.email,password:cur}); // re-authenticate with the current password
+  if(re.error){msg="Current password is incorrect";return draw()}
+  const up=await sb.auth.updateUser({password:n1});
+  if(up.error){msg="Could not change password: "+up.error.message;return draw()}
+  try{await sb.auth.signOut({scope:"others"})}catch{} // revoke every other session
+  msg="Password changed successfully. Other sessions were signed out.";draw()},
+ usearch:async()=>{UQ=$("uq")?v("uq"):UQ;const r=await call("adm_users",{q:UQ});US=r.users||[];if(r.error)msg=em(r);draw()},
  astats:async()=>{const r=await call("adm_ad_stats");ST=r.stats||null;draw()},
  ntog:async e=>{const n=e.dataset.v,on=!D.settings.ad_networks[n].on;await run("adm_ad_toggle",{network:n,on});await H.astats()},
  uadj:e=>{SEL={u:US.find(x=>x.tg_id==e.dataset.v),m:"adj",ref:crypto.randomUUID()};draw();pva()},uban:e=>{SEL={u:US.find(x=>x.tg_id==e.dataset.v),m:"ban"};draw()},ucancel:()=>{SEL=null;draw()},
- adjgo:async()=>{const r=await call("adm_adjust",{tg_id:SEL.u.tg_id,currency:v("ad_cur"),amount:+v("ad_amt"),reason:v("ad_reason").trim(),ref:SEL.ref});msg=r.error?ERRS[r.error]||r.error:"Done. New balance: "+r.balance;if(!r.error)SEL=null;await H.usearch()}, // same ref on double-click = replay, never a double deduction
- bango:async()=>{const r=await call("adm_ban",{tg_id:SEL.u.tg_id,ban:!SEL.u.is_banned,reason:v("bn_reason").trim()});msg=r.error?ERRS[r.error]||r.error:"Done";SEL=null;await H.usearch()},
+ adjgo:async()=>{const r=await call("adm_adjust",{tg_id:SEL.u.tg_id,currency:v("ad_cur"),amount:+v("ad_amt"),reason:v("ad_reason").trim(),ref:SEL.ref});msg=r.error?em(r):"Done. New balance: "+r.balance;if(!r.error)SEL=null;await H.usearch()}, // same ref on double-click = replay, never a double deduction
+ bango:async()=>{const r=await call("adm_ban",{tg_id:SEL.u.tg_id,ban:!SEL.u.is_banned,reason:v("bn_reason").trim()});msg=r.error?em(r):"Done";SEL=null;await H.usearch()},
  saveTh:()=>run("adm_settings",{patch:{theme:v("th_p"),theme_colors:{pr:v("c_pr"),or:v("c_or"),bg:v("c_bg"),card:v("c_card"),tx:v("c_tx"),btn:v("c_btn")}}}),
  saveAds:()=>{const g=(n,k)=>v(`n_${n}_${k}`),o={};for(const n of NETS)o[n]={on:g(n,"on")==="on",reward:+g(n,"reward"),cooldown:+g(n,"cooldown"),daily_cap:+g(n,"daily_cap"),mode:g(n,"mode")};
   o.adsgram.block_id=g("adsgram","block_id").trim();o.monetag.zone_id=g("monetag","zone_id").trim();o.monetag.format=g("monetag","format");o.richads.pub_id=g("richads","pub_id").trim();o.richads.widget_id=g("richads","widget_id").trim();
@@ -96,6 +126,6 @@ const T=id=>D.tasks.find(x=>x.id==id),H={
  saveM:e=>{const i=e.dataset.v,m=D.methods.find(x=>x.id===i);run("adm_method",{row:{id:i,name:m.name,min:+v(`m_${i}_min`),max:+v(`m_${i}_max`),icon_url:v(`m_${i}_ic`).trim()||null,active:v(`m_${i}_on`)==="true"}})},
  dec:e=>run("adm_decide",{id:+e.dataset.v,status:e.dataset.s,note:$("n"+e.dataset.v).value})};
 document.addEventListener("click",e=>{const el=e.target.closest("[data-a]");if(el&&H[el.dataset.a])H[el.dataset.a](el)});
-sb.auth.getSession().then(({data})=>data.session?load():draw());
+sb.auth.getSession().then(({data})=>data.session?load():draw()).catch(fatal);
 const d0=draw;draw=function(){d0();if(D&&tab==="theme")pv()}; // refresh preview after each render
 </script></body></html>
