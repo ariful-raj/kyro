@@ -16,14 +16,14 @@ if(BAD){document.getElementById("app").innerHTML='<div class="card" style="max-w
 const API=String(E.API||E.URL+"/functions/v1/kyro").trim().replace(/\/+$/,"");
 const sb=supabase.createClient(E.URL,E.ANON),$=id=>document.getElementById(id),v=id=>$(id).value;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const ERRS={E_BANNED:"This admin account is disabled",E_AUTH:"Not authorised - sign in again",E_LINK:"Invalid URL: use https://, t.me/ or @handle",E_STATE:"Already processed",E_ROLE:"Signed in, but this account has no row in admin_roles",E_HTTP:"API returned a non-JSON response (check API URL / function deployment)",E_NET:"Network/CORS error: set the ADMIN_ORIGIN secret to "+location.origin+" and check API in env.js",E_LIMIT:"Check amount and reason (min 3 chars)",E_BALANCE:"Balance would go negative",E_GENERIC:"Server error"};
+const ERRS={E_ACTION:"Unknown action - the deployed function is outdated: redeploy kyro",E_BODY:"Malformed request body",E_INPUT:"Invalid input",E_SETUP:"Database not set up correctly - re-run schema.sql (see function logs)",E_BANNED:"This admin account is disabled",E_AUTH:"Not authorised - sign in again",E_LINK:"Invalid URL: use https://, t.me/ or @handle",E_STATE:"Already processed",E_ROLE:"Signed in, but this account has no row in admin_roles",E_HTTP:"API returned a non-JSON response (check API URL / function deployment)",E_NET:"Network/CORS error: set the ADMIN_ORIGIN secret to "+location.origin+" and check API in env.js",E_LIMIT:"Check amount and reason (min 3 chars)",E_BALANCE:"Balance would go negative",E_GENERIC:"Server error"};
 const NEWT={type:"channel",rwd:"kyro",verify:"api",views:1,amt:0,active:true};
 let EM="",ME_EMAIL="",D=null,tab="set",ED={...NEWT},msg="",US=[],UQ="",SEL=null,ST=null;
 /* Defensive data layer: the UI never crashes on null/partial server data (missing settings row, missing columns, failed queries). */
 const DEFS={req_ads:5,cycle_sec:14400,kyro_rate:500,usdt_rate:0.02,energy_drain:20,refill_cur:"kyro",refill_amt:200,dia_per_invite:2,theme:"coral",theme_colors:{pr:"#ef4444",or:"#f97316",bg:"#080d14",card:"#101824",tx:"#eef2f7",btn:"#ef4444"},ads:{primary:"monetag",fallback:"adsgram"},
  ad_networks:{adsgram:{on:true,reward:0,cooldown:30,daily_cap:50,mode:"s2s",block_id:""},monetag:{on:true,reward:0,cooldown:30,daily_cap:50,mode:"s2s",zone_id:"",format:"rewarded_interstitial"},richads:{on:false,reward:0,cooldown:30,daily_cap:50,mode:"timed",pub_id:"",widget_id:""}}};
 function normD(d){d=d??{};const s=d.settings??{},arr=x=>Array.isArray(x)?x:[],nn=s.ad_networks??{};
- return{...d,warn:d.settings?"":"No app_settings row (id=1) was returned. Run in the SQL editor: insert into app_settings(id) values(1) on conflict do nothing;  (then re-run schema.sql if the table is missing)",
+ return{...d,warn:[d.settings?"":"No app_settings row (id=1). Run: insert into app_settings(id) values(1) on conflict do nothing;",...(Array.isArray(d.warnings)?d.warnings:[]).map(w=>w.table+": "+w.message+(/42703|42P01|does not exist/.test((w.code||"")+w.message)?" -> re-run schema.sql":""))].filter(Boolean).join(" | "),
  settings:{...DEFS,...s,theme_colors:{...DEFS.theme_colors,...(s.theme_colors??{})},ads:{...DEFS.ads,...(s.ads??{})},
   ad_networks:{adsgram:{...DEFS.ad_networks.adsgram,...(nn.adsgram??{})},monetag:{...DEFS.ad_networks.monetag,...(nn.monetag??{})},richads:{...DEFS.ad_networks.richads,...(nn.richads??{})}}},
  methods:arr(d.methods),tasks:arr(d.tasks),withdrawals:arr(d.withdrawals),users:arr(d.users),logs:arr(d.logs)}}
@@ -33,7 +33,7 @@ async function call(a,b={}){const{data:{session}}=await sb.auth.getSession(); //
  if(!session)return{error:"E_AUTH",status:0};
  let r;try{r=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json",apikey:E.ANON,Authorization:"Bearer "+session.access_token},body:JSON.stringify({a,...b})})}catch{return{error:"E_NET",status:0}}
  let d;try{d=await r.json()}catch{return{error:"E_HTTP",status:r.status}}return{...d,status:r.status}}
-const em=r=>(ERRS[r.error]||r.error)+" ["+r.error+(r.status?" · HTTP "+r.status:"")+"]"+(r.detail?" — "+r.detail:"");
+const em=r=>(ERRS[r.error]||r.error)+" ["+r.error+(r.status?" · HTTP "+r.status+" · fn "+(r.v||"outdated"):"")+"]"+(r.detail?" — "+r.detail:"");
 async function load(){try{ME_EMAIL=(await sb.auth.getUser()).data?.user?.email||ME_EMAIL}catch{}
  const r=await call("adm_get");if(r.error){msg=em(r);D=null}else D=normD(r);draw();if(D&&!CH)live()}
 async function run(a,b){const r=await call(a,b);msg=r.error?em(r):"Saved";await load()}
